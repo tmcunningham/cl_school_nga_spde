@@ -49,4 +49,5 @@ po/*~
 rsconnect/
 
 rosm.cache
-output
+output/
+data/
