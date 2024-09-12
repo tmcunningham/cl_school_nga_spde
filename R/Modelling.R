@@ -1,0 +1,474 @@
+library(haven) # For reading SPSS
+library(dplyr) # For wrangling
+library(INLA) # For modelling
+library(sf) # for spatial manipulation
+library(ggplot2) # For plotting
+library(stars) # For deiling with raster
+
+# Read in HH data
+hh_mics6 <- read_spss("data/mics6/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
+
+# Read in household members data
+hl_mics6 <- read_spss("data/mics6/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hl.sav")
+
+# Read in data for 5-17 YOs
+fs_mics6 <- read_sav("data/mics6/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/fs.sav")
+
+# Read in centroid co-ords and convert to sf
+mics6_sf <- read_sav("data/Nigeria MICS6 2021 spatial data/Anonymised_cluster_geocodes.sav") %>% 
+  st_as_sf(coords = c("Longitude", "Latitude"),
+           crs = "WGS84")
+
+# Read in Nigeria boundary data
+nga_boundary <- st_read("data/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
+                        crs = 4326) %>%
+  st_union() %>% 
+  st_geometry() 
+
+# Create new binary variables for economic CL, HH chores CL and total CL (either)
+# Based on UNICEF classification
+mics6_cl <- fs_mics6 %>% 
+  mutate(hh_chores_hours = rowSums(select(.,CL8, CL10, CL13), na.rm = T), # Tot HH chores hours
+         # Set hours as 0 for children who do no work
+         ec_work_hours = as.numeric(ifelse(CL1A == 2 & CL1B == 2 & CL1C == 2 &
+                                             CL1X == 2, 
+                                           0, CL3)),
+         # Children who work above UNICEF threshold
+         ec_cl = (CB3 <= 11 & ec_work_hours >= 1) |
+           (CB3 <= 14 & ec_work_hours >= 14) |
+           (CB3 <= 17 & ec_work_hours >= 43),
+         # Children who do more housework than UNICEF threshold
+         hh_cl = CB3 <= 14 & hh_chores_hours >= 21,
+         # Work and HH chores combined
+         total_cl = ec_cl | hh_cl,
+         school = case_when(CB4 == 2 ~ "Never",
+                            CB7 == 2 ~ "Not current year",
+                            CB7 == 1 ~ "Attended this year"),
+         current_school = school == "Attended this year",
+         school_cl = case_when(current_school & !total_cl ~ "schl_no_cl",
+                               !current_school & total_cl ~ "no_schl_cl",
+                               current_school & total_cl ~ "schl_cl",
+                               !current_school & !total_cl ~ "no_schl_no_cl")) 
+
+# Join other modules to CL data
+mics6_children <- mics6_cl %>%
+  left_join(hh_mics6, by = c("HH1", "HH2"), suffix = c("",".duplicate")) %>% 
+  select(-ends_with(".duplicate")) %>% 
+  left_join(hl_mics6, by = c("HH1", "HH2", "LN" = "HL1"), suffix = c("",".duplicate")) %>% 
+  select(-ends_with(".duplicate"))
+
+ed_levels <- c("None", "Primary", "Junior secondary", "Senior secondary",
+               "Higher/tertiary")
+
+# Remove NAs and clean variables
+mics6_children_clean <- mics6_children %>% 
+  filter(!is.na(total_cl)) %>% 
+  mutate(total_cl = as.numeric(total_cl)) %>% 
+  mutate(sex = as_factor(HL4),
+         age = case_when(HL6 == 98 | HL6 == 99 ~ NA, 
+                         TRUE ~ as.numeric(HL6)),
+         wscore_clean = as.numeric(wscore),
+         hh_size = as.numeric(HH48),
+         melevel_clean = case_when(melevel != 9 ~ as_factor(melevel),
+                                   HL12 == 2 | HL13 == 2 ~ "Biological mother not in the household") %>% 
+           factor(levels = c("Biological mother not in the household", ed_levels)),
+         felevel_clean = factor(case_when(felevel != 9 ~ as_factor(felevel),
+                                          felevel == 9 ~NA),
+                                levels = c("Biological father not in the household", ed_levels)),
+         hh_head_relig = case_when(HC1A == 1 ~ "Christianity",
+                                   HC1A == 2 ~ "Islam",
+                                   HC1A == 9 ~ NA,
+                                   TRUE ~ "Other"))
+
+
+# Set fixed model indep vars
+fixed_vars <- c("sex", 
+                "age",
+                "wscore_clean",
+                "hh_size",
+                "melevel_clean",
+                "felevel_clean",
+                "hh_head_relig")
+
+fmla <- formula(paste("total_cl ~ 1 +",
+                      paste(fixed_vars,collapse = " + "),
+                      " + f(HH1)"))
+
+# Select only relevant vars
+mics6_model_data <- mics6_children_clean %>% 
+  select(all_of(c("total_cl","HH1",fixed_vars)))
+
+m <- inla(fmla,
+          data = mics6_model_data,
+          family = "binomial",
+          Ntrials = 1,
+          control.compute = list(dic = TRUE, 
+                                 return.marginals.predictor = TRUE))
+
+summary(m)
+
+mics6_sf %>%
+  right_join(m$summary.random$HH1, by = c("HH1" = "ID")) %>% 
+  ggplot() +
+  geom_sf(aes(colour = mean)) +
+  scale_colour_viridis_c()
+
+
+
+
+# Spatial model -----------------------------------------------------------
+
+# Join child data to sf
+mics6_children_sf <- mics6_sf %>%
+  right_join(mics6_children_clean, by = "HH1", multiple = "all")
+
+# Sf object with aggregated cluster level CL and school attendance
+agg_sf <- mics6_children_sf %>% 
+  group_by(HH1) %>% 
+  summarise(total = n(),
+            cl = sum(total_cl),
+            school = sum(current_school))
+
+# Extract coordinates
+coords <- st_coordinates(agg_sf)
+
+# Get domain of Nigeria boundary
+nga_domain <- nga_boundary %>% 
+  as("Spatial") %>% 
+  inla.sp2segment()
+
+# Create mesh
+mesh <- inla.mesh.2d(loc = coords,
+                     boundary = nga_domain,
+                     max.edge = c(.5,2),
+                     cutoff = .2)
+
+plot(mesh)
+points(coords, col = "red", cex = .5)
+
+# Number of vertices
+nv <- mesh$n
+
+# Build SPDE model
+spde <- inla.spde2.matern(mesh = mesh, alpha = 2, constr = TRUE)
+
+# Create index
+index <- inla.spde.make.index("s", spde$n.spde)
+
+# Build projector matrix
+A <- inla.spde.make.A(mesh = mesh, loc = coords)
+
+# Stack elements
+stack <- inla.stack(tag = "est", 
+                    data = list(y = agg_sf$cl, numtrials = agg_sf$total),
+                    A = list(1, A),
+                    effects = list(data.frame(b0 = rep(1, 1755)), s = index))
+
+# Model formula
+fmla <- y ~ 0 + b0 + f(s, model = spde)
+
+# Fit model
+m <- inla(fmla, family = "binomial", Ntrials = numtrials,
+          control.family = list(link = "logit"),
+          data = inla.stack.data(stack),
+          control.predictor = list(compute = TRUE, link = 1, A = inla.stack.A(stack)))
+
+# Prediction ---------------------------------------------------------
+
+library(raster)
+
+r <- raster::raster(extent(as(st_union(nga_boundary), "Spatial")), 
+                    nrows = 72, ncols = 94)
+
+dp <- raster::rasterToPoints(r)
+coop <- dp[, c("x", "y")]
+Ap <- inla.spde.make.A(mesh = mesh, loc = coop)
+
+#stack for prediction stk.p
+stack_pred <- inla.stack(tag = "pred",
+                         data = list(y = NA, numtrials = NA),
+                         A = list(1, Ap),
+                         effects = list(data.frame(b0 = rep(1,72*94)), s = index))
+
+#stk.full has stk.e and stk.p
+stack_full <- inla.stack(stack, stack_pred)
+
+# Fit model
+m_pred <- inla(fmla, family = "binomial", Ntrials = numtrials,
+               control.family = list(link = "logit"),
+               data = inla.stack.data(stack_full),
+               control.predictor = list(compute = TRUE, link = 1, A = inla.stack.A(stack_full)))
+
+pred_index <- inla.stack.index(stack = stack_full, tag = "pred")$data
+
+prev_mean <- m_pred$summary.fitted.values[pred_index, "mean"]
+prev_ll <- m_pred$summary.fitted.values[pred_index, "0.025quant"]
+prev_ul <- m_pred$summary.fitted.values[pred_index, "0.975quant"]
+
+# Turn into raster
+r_prev_mean <- rasterize(x = coop, y = r, field = prev_mean, fun = mean)
+r_prev_mean_crop <- crop(r_prev_mean, as(nga_boundary, "Spatial"))
+r_prev_mean_mask <- mask(r_prev_mean_crop, as(nga_boundary, "Spatial"))
+prev_mean_df <- as.data.frame(r_mask, xy = TRUE) %>% 
+  na.omit()
+
+r_prev_ll <- rasterize(x = coop, y = r, field = prev_ll, fun = mean)
+r_prev_ll_crop <- crop(r_prev_ll, as(nga_boundary, "Spatial"))
+r_prev_ll_mask <- mask(r_prev_ll_crop, as(nga_boundary, "Spatial"))
+prev_ll_df <- as.data.frame(r_prev_ll_mask, xy = TRUE) %>% 
+  na.omit()
+
+r_prev_ul <- rasterize(x = coop, y = r, field = prev_ul, fun = mean)
+r_prev_ul_crop <- crop(r_prev_ul, as(nga_boundary, "Spatial"))
+r_prev_ul_mask <- mask(r_prev_ul_crop, as(nga_boundary, "Spatial"))
+prev_ul_df <- as.data.frame(r_prev_ul_mask, xy = TRUE) %>% 
+  na.omit()
+
+ggplot(agg_sf) +
+  geom_sf(aes(colour = cl/total), alpha = .7) +
+  geom_sf(data = nga_boundary, fill = NA) +
+  labs(colour = "Child labour\nprevalence") +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  theme(axis.text = element_blank(),
+        axis.ticks = element_blank(),
+        axis.title = element_blank(),
+        panel.grid = element_blank())
+
+ggsave("cluster_cl.png")
+
+
+ggplot(prev_mean_df) +
+  geom_tile(aes(x = x, y = y, fill = layer), alpha = .9) +
+  geom_sf(data = nga_boundary, fill = NA) +
+  scale_fill_viridis_c() +
+  labs(fill = "Mean\nchild labour\nprevalence\nprediction") +
+  theme_minimal() +
+  theme(axis.text = element_blank(),
+        axis.ticks = element_blank(),
+        axis.title = element_blank(),
+        panel.grid = element_blank())
+
+ggsave("cl_basic_pred.png")
+
+ggplot(prev_ll_df) +
+  geom_tile(aes(x = x, y = y, fill = layer), alpha = .9) +
+  geom_sf(data = nga_boundary, fill = NA) +
+  scale_fill_viridis_c()
+
+ggplot(prev_ul_df) +
+  geom_tile(aes(x = x, y = y, fill = layer), alpha = .9) +
+  geom_sf(data = nga_boundary, fill = NA) +
+  scale_fill_viridis_c()
+
+
+
+# Bivariate model ---------------------------------------------------------
+
+# Join child data to sf
+mics6_children_sf <- mics6_sf %>%
+  right_join(mics6_children_clean, by = "HH1", multiple = "all")
+
+# Sf object with aggregated cluster level CL and school attendance
+agg_sf <- mics6_children_sf %>% 
+  group_by(HH1) %>% 
+  summarise(total = n(),
+            cl = sum(total_cl),
+            school = sum(current_school))
+
+# Extract coordinates
+coords <- st_coordinates(agg_sf)
+
+# Get domain of Nigeria boundary
+nga_domain <- nga_boundary %>% 
+  as("Spatial") %>% 
+  inla.sp2segment()
+
+# Create mesh
+mesh <- inla.mesh.2d(loc = coords,
+                     boundary = nga_domain,
+                     max.edge = c(.5,2),
+                     cutoff = .2)
+
+plot(mesh)
+points(coords, col = "red", cex = .5)
+
+# Number of vertices
+nv <- mesh$n
+
+# Build SPDE model
+spde <- inla.spde2.matern(mesh = mesh, alpha = 2, constr = TRUE)
+
+# Create index
+index <- inla.spde.make.index("s", spde$n.spde)
+
+# Build projector matrix
+A <- inla.spde.make.A(mesh = mesh, loc = coords)
+
+# Build stack for child labour
+stack_cl <- inla.stack(
+  tag = "cl_est",
+  data = list(y = cbind(agg_sf$cl, NA), numtrials = agg_sf$total),
+  A = list(1, A),
+  effects = list(data.frame(intercept_cl = rep(1, nrow(agg_sf))),
+                 spatial_cl = index$s)
+)
+
+# Build stack for school attendance
+# Includes additional spatial effect which is a copy of the school effect
+stack_school <- inla.stack(
+  tag = "school_est",
+  data = list(y = cbind(NA, agg_sf$school), numtrials = agg_sf$total),
+  A = list(1, A, A),
+  effects = list(data.frame(intercept_school = rep(1, nrow(agg_sf))),
+                 spatial_school = index$s, base_copy_school = 1:nv)
+)
+
+# Generate grid for prediction
+cell_size <- 0.1
+
+pred_grid <- st_make_grid(nga_boundary, cellsize = cell_size, what = "centers") %>% 
+  st_intersection(nga_boundary) %>% 
+  st_sf() %>%
+  mutate(id = 1:nrow(.))
+
+pred_grid_coords <- st_coordinates(pred_grid)
+
+# Create matrix for prediction data based on grid
+A_pr <- inla.spde.make.A(mesh = mesh, loc = pred_grid_coords)
+
+# Check to see if matrix is valid (i.e. if all points inside boundary)
+# sum(rowSums(A_pr) == 0)
+
+# Create y for prediction
+y_pr <- matrix(NA, nrow = nrow(pred_grid_coords), ncol = 2)
+numtrials_pr <- rep(NA, nrow(pred_grid_coords))
+
+# Build stack for predicting CL
+stack_cl_pr <- inla.stack(
+  tag = "cl_pred",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(1, A_pr),
+  effects = list(data.frame(intercept_cl = rep(1, nrow(pred_grid_coords))),
+                 spatial_cl = index$s)
+)
+
+# Build stack for predicting school attendance
+stack_school_pr <- inla.stack(
+  tag = "school_pred",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(1, A_pr, A_pr),
+  effects = list(data.frame(intercept_school = rep(1, nrow(pred_grid_coords))),
+                 spatial_school = index$s, base_copy_school = 1:nv)
+)
+
+# Build stack for shared spatial effect
+stack_shared <- inla.stack(
+  tag = "shared",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(A_pr),
+  effects = list(spatial_cl = index$s)
+)
+
+# Build stack for specific school attendance spatial effect
+stack_school_spec <- inla.stack(
+  tag = "school_specific",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(A_pr),
+  effects = list(spatial_school = index$s)
+)
+
+# Join all stacks together
+stack_full <- inla.stack(
+  stack_cl, stack_school,
+  stack_cl_pr, stack_school_pr,
+  stack_shared, stack_school_spec
+)
+
+# Define the formula
+fmla <- y ~ -1 + intercept_school + intercept_cl + 
+  f(spatial_cl, model = spde) + 
+  f(spatial_school, model = spde) + 
+  f(base_copy_school, copy = "spatial_cl", fixed = TRUE)
+
+# Run the model
+res <- inla(
+  formula = fmla,
+  data = inla.stack.data(stack_full, spde = spde),
+  family = rep("binomial", 2), 
+  Ntrials = rep(numtrials, 2),
+  control.family = list(list(link = "logit"), list(link = "logit")),
+  control.predictor = list(A = inla.stack.A(stack_full), compute = TRUE),
+  control.compute = list(dic = TRUE, waic = TRUE, cpo = TRUE, mlik = TRUE, po =TRUE)
+)
+
+results_grid <- as.data.frame(pred_grid_coords)
+
+# Predictions for CL
+cl_idx <- inla.stack.index(stack_full, "cl_pred")$data
+pred_grid$cl_pred <- res$summary.fitted.values[cl_idx, "mean"]
+
+# Predictions for school attendance
+school_idx <- inla.stack.index(stack_full, "school_pred")$data
+pred_grid$school_pred <- res$summary.fitted.values[school_idx, "mean"]
+
+# Predictions for CL
+shared_idx <- inla.stack.index(stack_full, "shared")$data
+pred_grid$shared <- res$summary.fitted.values[shared_idx, "mean"]
+
+# Predictions for CL
+spec_idx <- inla.stack.index(stack_full, "school_specific")$data
+pred_grid$school_specific <- res$summary.fitted.values[spec_idx, "mean"]
+
+# Convert to raster
+rast_template <- st_as_stars(nga_boundary, dx = cell_size, dy = cell_size)
+
+pred_raster <- st_rasterize(pred_grid, template = rast_template)
+
+pred_raster[rast_template == 0] <- NA
+
+
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = shared)) +
+  scale_fill_continuous(na.value = "transparent")
+
+
+
+# Spatial covariates ------------------------------------------------------
+
+# Read in school location data
+school_loc_sf <- read.csv("data/gigamaps_schools/all_nga_school_locations.csv") %>% 
+  st_as_sf(coords = c("longitude", "latitude"),
+           crs = 4326)
+
+rast_schools <- rast_template
+
+rast_schools$num_schools <- rast_schools %>% 
+  st_as_sf() %>%
+  st_intersects(school_loc_sf) %>% 
+  lengths()
+
+rast_schools$num_schools[rast_template$values == 0] <- NA
+
+
+ggplot() +
+  geom_stars(data = rast_schools, aes(fill = log(num_schools+1)))
+
+# Read in under 15 population raster
+
+u15_pop_r <- read_stars("data/worldpop_nga/NGA_population_v2_1_agesex/NGA_population_v2_1_agesex_under15.tif",
+                        proxy = F) %>% 
+  setNames("u15_pop")
+
+u15_pop_r
+
+
+ggplot() +
+  geom_stars(data = st_warp(u15_pop_r, rast_template),
+             aes(fill = log(u15_pop))) +
+  scale_fill_continuous(na.value = "transparent")
+  
+
+ggplot(pred_grid) +
+  geom_sf(aes(colour = cl_pred), size = 2)
+
