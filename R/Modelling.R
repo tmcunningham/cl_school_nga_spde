@@ -6,21 +6,21 @@ library(ggplot2) # For plotting
 library(stars) # For deiling with raster
 
 # Read in HH data
-hh_mics6 <- read_spss("data/mics6/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
+hh_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
 
 # Read in household members data
-hl_mics6 <- read_spss("data/mics6/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hl.sav")
+hl_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hl.sav")
 
 # Read in data for 5-17 YOs
-fs_mics6 <- read_sav("data/mics6/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/fs.sav")
+fs_mics6 <- read_sav("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/fs.sav")
 
 # Read in centroid co-ords and convert to sf
-mics6_sf <- read_sav("data/Nigeria MICS6 2021 spatial data/Anonymised_cluster_geocodes.sav") %>% 
+mics6_sf <- read_sav("data/mics/Nigeria MICS6 2021 spatial data/Anonymised_cluster_geocodes.sav") %>% 
   st_as_sf(coords = c("Longitude", "Latitude"),
            crs = "WGS84")
 
 # Read in Nigeria boundary data
-nga_boundary <- st_read("data/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
+nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
                         crs = 4326) %>%
   st_union() %>% 
   st_geometry() 
@@ -427,9 +427,12 @@ pred_raster <- st_rasterize(pred_grid, template = rast_template)
 
 pred_raster[rast_template == 0] <- NA
 
-
 ggplot() +
   geom_stars(data = pred_raster, aes(fill = shared)) +
+  scale_fill_continuous(na.value = "transparent")
+
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = school_specific)) +
   scale_fill_continuous(na.value = "transparent")
 
 
