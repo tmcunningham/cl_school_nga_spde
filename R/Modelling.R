@@ -45,10 +45,8 @@ mics6_cl <- fs_mics6 %>%
                             CB7 == 2 ~ "Not current year",
                             CB7 == 1 ~ "Attended this year"),
          current_school = school == "Attended this year",
-         school_cl = case_when(current_school & !total_cl ~ "schl_no_cl",
-                               !current_school & total_cl ~ "no_schl_cl",
-                               current_school & total_cl ~ "schl_cl",
-                               !current_school & !total_cl ~ "no_schl_no_cl")) 
+         out_of_school = !current_school,
+         haz_cl = CL6A == 1 | CL6B == 1 | CL6C == 1 | CL6D == 1 | CL6E == 1 | CL6X == 1) 
 
 # Join other modules to CL data
 mics6_children <- mics6_cl %>%
