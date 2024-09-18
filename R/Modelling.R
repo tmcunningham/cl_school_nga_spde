@@ -46,7 +46,11 @@ mics6_cl <- fs_mics6 %>%
                             CB7 == 1 ~ "Attended this year"),
          current_school = school == "Attended this year",
          out_of_school = !current_school,
-         haz_cl = CL6A == 1 | CL6B == 1 | CL6C == 1 | CL6D == 1 | CL6E == 1 | CL6X == 1) 
+         haz_work = case_when(CL4 == 1 | CL5 == 1 | CL6A == 1 | CL6B == 1 | CL6C == 1 | 
+                                CL6D == 1 | CL6E == 1 | CL6X == 1 ~ TRUE,
+                              CL4 == 9 | CL5 == 9 | CL6A == 9 | CL6B == 9 | CL6C == 9 | 
+                                CL6D == 9 | CL6E == 9 | CL6X == 9 ~ NA,
+                              TRUE ~ FALSE)) 
 
 # Join other modules to CL data
 mics6_children <- mics6_cl %>%
@@ -55,14 +59,17 @@ mics6_children <- mics6_cl %>%
   left_join(hl_mics6, by = c("HH1", "HH2", "LN" = "HL1"), suffix = c("",".duplicate")) %>% 
   select(-ends_with(".duplicate"))
 
+
+# Non-spatial model -------------------------------------------------------
+
 ed_levels <- c("None", "Primary", "Junior secondary", "Senior secondary",
                "Higher/tertiary")
 
 # Remove NAs and clean variables
-mics6_children_clean <- mics6_children %>% 
+mics6_children_non_spat <- mics6_children %>% 
   filter(!is.na(total_cl)) %>% 
-  mutate(total_cl = as.numeric(total_cl)) %>% 
-  mutate(sex = as_factor(HL4),
+  mutate(total_cl = as.numeric(total_cl),
+         sex = as_factor(HL4),
          age = case_when(HL6 == 98 | HL6 == 99 ~ NA, 
                          TRUE ~ as.numeric(HL6)),
          wscore_clean = as.numeric(wscore),
@@ -78,7 +85,6 @@ mics6_children_clean <- mics6_children %>%
                                    HC1A == 9 ~ NA,
                                    TRUE ~ "Other"))
 
-
 # Set fixed model indep vars
 fixed_vars <- c("sex", 
                 "age",
@@ -93,7 +99,7 @@ fmla <- formula(paste("total_cl ~ 1 +",
                       " + f(HH1)"))
 
 # Select only relevant vars
-mics6_model_data <- mics6_children_clean %>% 
+mics6_model_data <- mics6_children_non_spat %>% 
   select(all_of(c("total_cl","HH1",fixed_vars)))
 
 m <- inla(fmla,
@@ -114,11 +120,12 @@ mics6_sf %>%
 
 
 
-# Spatial model -----------------------------------------------------------
+# Spatial univariate model -----------------------------------------------------------
 
-# Join child data to sf
+# Join child data to sf, filter out NAs in response
 mics6_children_sf <- mics6_sf %>%
-  right_join(mics6_children_clean, by = "HH1", multiple = "all")
+  right_join(filter(mics6_children, !is.na(total_cl)), 
+             by = "HH1", multiple = "all")
 
 # Sf object with aggregated cluster level CL and school attendance
 agg_sf <- mics6_children_sf %>% 
@@ -263,9 +270,10 @@ ggplot(prev_ul_df) +
 
 # Bivariate model ---------------------------------------------------------
 
-# Join child data to sf
+# Join child data to sf, filter NAs in responses
 mics6_children_sf <- mics6_sf %>%
-  right_join(mics6_children_clean, by = "HH1", multiple = "all")
+  right_join(filter(mics6_children, !is.na(total_cl), !is.na(school)), 
+             by = "HH1", multiple = "all")
 
 # Sf object with aggregated cluster level CL and school attendance
 agg_sf <- mics6_children_sf %>% 
@@ -410,11 +418,11 @@ pred_grid$cl_pred <- res$summary.fitted.values[cl_idx, "mean"]
 school_idx <- inla.stack.index(stack_full, "school_pred")$data
 pred_grid$school_pred <- res$summary.fitted.values[school_idx, "mean"]
 
-# Predictions for CL
+# Map of shared spatial effect
 shared_idx <- inla.stack.index(stack_full, "shared")$data
 pred_grid$shared <- res$summary.fitted.values[shared_idx, "mean"]
 
-# Predictions for CL
+# Map of school-specific spatial effect
 spec_idx <- inla.stack.index(stack_full, "school_specific")$data
 pred_grid$school_specific <- res$summary.fitted.values[spec_idx, "mean"]
 
@@ -433,6 +441,245 @@ ggplot() +
   geom_stars(data = pred_raster, aes(fill = school_specific)) +
   scale_fill_continuous(na.value = "transparent")
 
+
+
+# Three variable model ---------------------------------------------------------
+
+# Join child data to sf and drop NAs in outcomes
+mics6_children_sf <- mics6_sf %>%
+  right_join(filter(mics6_children, !is.na(total_cl), !is.na(out_of_school), !is.na(haz_work)), 
+             by = "HH1", multiple = "all")
+
+# Sf object with aggregated cluster level CL and school attendance
+agg_sf <- mics6_children_sf %>% 
+  group_by(HH1) %>% 
+  summarise(total = n(),
+            cl = sum(total_cl),
+            haz_work = sum(haz_work),
+            out_of_school = sum(out_of_school))
+
+
+ggplot(agg_sf, aes(x = out_of_school, y = cl)) +
+  geom_jitter(alpha = .5)
+
+# Extract coordinates
+coords <- st_coordinates(agg_sf)
+
+# Get domain of Nigeria boundary
+nga_domain <- nga_boundary %>% 
+  as("Spatial") %>% 
+  inla.sp2segment()
+
+# Create mesh
+mesh <- inla.mesh.2d(loc = coords,
+                     boundary = nga_domain,
+                     max.edge = c(.5,2),
+                     cutoff = .2)
+
+plot(mesh)
+points(coords, col = "red", cex = .5)
+
+# Number of vertices
+nv <- mesh$n
+
+# Build SPDE model
+spde <- inla.spde2.matern(mesh = mesh, alpha = 2, constr = TRUE)
+
+# Create index
+index <- inla.spde.make.index("s", spde$n.spde)
+
+# Build projector matrix
+A <- inla.spde.make.A(mesh = mesh, loc = coords)
+
+# Build stack for out of school
+stack_school <- inla.stack(
+  tag = "school_est",
+  data = list(y = cbind(agg_sf$out_of_school, NA, NA), numtrials = agg_sf$total),
+  A = list(1, A),
+  effects = list(data.frame(intercept_shcool = rep(1, nrow(agg_sf))),
+                 spatial_school = index$s)
+)
+
+# Build stack for child labour
+# Includes additional spatial effect which is a copy of the out of school effect
+stack_cl <- inla.stack(
+  tag = "cl_est",
+  data = list(y = cbind(NA, agg_sf$cl, NA), numtrials = agg_sf$total),
+  A = list(1, A, A),
+  effects = list(data.frame(intercept_cl = rep(1, nrow(agg_sf))),
+                 spatial_cl = index$s, spatial_cl_school = 1:nv)
+)
+
+# Build stack for hazardous work
+# Includes two additional spatial effects shared with other vars
+stack_haz <- inla.stack(
+  tag = "haz_est",
+  data = list(y = cbind(NA, NA, agg_sf$haz_work), numtrials = agg_sf$total),
+  A = list(1, A, A, A),
+  effects = list(data.frame(intercept_haz = rep(1, nrow(agg_sf))),
+                 spatial_haz = index$s, spatial_haz_cl_school = 1:nv, 
+                 spatial_haz_cl = 1:nv)
+)
+
+
+# Generate grid for prediction
+cell_size <- 0.1
+
+pred_grid <- st_make_grid(nga_boundary, cellsize = cell_size, what = "centers") %>% 
+  st_intersection(nga_boundary) %>% 
+  st_sf() %>%
+  mutate(id = 1:nrow(.))
+
+pred_grid_coords <- st_coordinates(pred_grid)
+
+# Create matrix for prediction data based on grid
+A_pr <- inla.spde.make.A(mesh = mesh, loc = pred_grid_coords)
+
+# Check to see if matrix is valid (i.e. if all points inside boundary)
+# sum(rowSums(A_pr) == 0)
+
+# Create y for prediction
+y_pr <- matrix(NA, nrow = nrow(pred_grid_coords), ncol = 3)
+numtrials_pr <- rep(NA, nrow(pred_grid_coords))
+
+# Build stack for predicting school attendance
+stack_school_pr <- inla.stack(
+  tag = "school_pred",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(1, A_pr),
+  effects = list(data.frame(intercept_school = rep(1, nrow(pred_grid_coords))),
+                 spatial_school = index$s)
+)
+
+# Build stack for predicting CL
+stack_cl_pr <- inla.stack(
+  tag = "cl_pred",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(1, A_pr, A_pr),
+  effects = list(data.frame(intercept_cl = rep(1, nrow(pred_grid_coords))),
+                 spatial_cl = index$s, spatial_cl_school = 1:nv)
+)
+
+# Build stack for predicting hazardous work
+stack_haz_pr <- inla.stack(
+  tag = "haz_pred",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(1, A_pr, A_pr, A_pr),
+  effects = list(data.frame(intercept_haz = rep(1, nrow(pred_grid_coords))),
+                 spatial_haz = index$s, spatial_haz_cl_school = 1:nv,
+                 spatial_haz_cl = 1:nv)
+)
+
+# Build stack for shared spatial effect
+stack_shared <- inla.stack(
+  tag = "shared",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(A_pr),
+  effects = list(spatial_school = index$s)
+)
+
+# Build stack for shared spatial effect between CL and hazardous work
+stack_shared_cl_haz <- inla.stack(
+  tag = "shared_cl_haz",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(A_pr),
+  effects = list(spatial_cl = index$s)
+)
+
+# Build stack for specific hazardous work spatial effect
+stack_haz_spec <- inla.stack(
+  tag = "haz_specific",
+  data = list(y = y_pr, numtrials = numtrials_pr),
+  A = list(A_pr),
+  effects = list(spatial_haz = index$s)
+)
+
+# Join all stacks together
+stack_full <- inla.stack(
+  stack_school, stack_cl, stack_haz,
+  stack_school_pr, stack_cl_pr, stack_haz_pr,
+  stack_shared, stack_shared_cl_haz, stack_haz_spec
+)
+
+# Define the formula
+fmla <- y ~ -1 + intercept_school + intercept_cl + intercept_haz +
+  f(spatial_school, model = spde) + 
+  f(spatial_cl, model = spde) + 
+  f(spatial_haz, model = spde) + 
+  f(spatial_cl_school, copy = "spatial_school", fixed = TRUE) + 
+  f(spatial_haz_cl, copy = "spatial_cl", fixed = TRUE) + 
+  f(spatial_haz_cl_school, copy = "spatial_school", fixed = TRUE)
+
+
+# Run the model
+res <- inla(
+  formula = fmla,
+  data = inla.stack.data(stack_full, spde = spde),
+  family = rep("binomial", 3), 
+  Ntrials = rep(numtrials, 3),
+  control.family = list(list(link = "logit"), list(link = "logit"), list(link = "logit")),
+  control.predictor = list(A = inla.stack.A(stack_full), compute = TRUE),
+  control.compute = list(dic = TRUE, waic = TRUE, cpo = TRUE, mlik = TRUE, po =TRUE)
+)
+
+results_grid <- as.data.frame(pred_grid_coords)
+
+# Predictions for out of school
+school_idx <- inla.stack.index(stack_full, "school_pred")$data
+pred_grid$school_pred <- res$summary.fitted.values[school_idx, "mean"]
+
+# Predictions for CL
+cl_idx <- inla.stack.index(stack_full, "cl_pred")$data
+pred_grid$cl_pred <- res$summary.fitted.values[cl_idx, "mean"]
+
+# Predictions for hazardous work
+haz_idx <- inla.stack.index(stack_full, "haz_pred")$data
+pred_grid$haz_pred <- res$summary.fitted.values[haz_idx, "mean"]
+
+# Map of shared spatial effect
+shared_idx <- inla.stack.index(stack_full, "shared")$data
+pred_grid$shared <- res$summary.fitted.values[shared_idx, "mean"]
+
+# Map of shared CL/hazardous work spatial effect
+shared_cl_haz_idx <- inla.stack.index(stack_full, "shared_cl_haz")$data
+pred_grid$shared_cl_haz <- res$summary.fitted.values[shared_cl_haz_idx, "mean"]
+
+# Map of hazardous work-specific spatial effect
+haz_spec_idx <- inla.stack.index(stack_full, "haz_specific")$data
+pred_grid$haz_specific <- res$summary.fitted.values[haz_spec_idx, "mean"]
+
+# Convert to raster
+rast_template <- st_as_stars(nga_boundary, dx = cell_size, dy = cell_size)
+
+pred_raster <- st_rasterize(pred_grid, template = rast_template)
+
+pred_raster[rast_template == 0] <- NA
+
+# Plot spatial effects
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = shared)) +
+  scale_fill_continuous(na.value = "transparent")
+
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = shared_cl_haz)) +
+  scale_fill_continuous(na.value = "transparent")
+
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = haz_specific)) +
+  scale_fill_continuous(na.value = "transparent")
+
+# Plot predictions
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = school_pred)) +
+  scale_fill_continuous(na.value = "transparent")
+
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = cl_pred)) +
+  scale_fill_continuous(na.value = "transparent")
+
+ggplot() +
+  geom_stars(data = pred_raster, aes(fill = haz_pred)) +
+  scale_fill_continuous(na.value = "transparent")
 
 
 # Spatial covariates ------------------------------------------------------
