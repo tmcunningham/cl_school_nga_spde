@@ -27,7 +27,9 @@ nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shap
 
 # Create new binary variables for economic CL, HH chores CL and total CL (either)
 # Based on UNICEF classification
+# ONLY look at those 14 and younger
 mics6_cl <- fs_mics6 %>% 
+  filter(CB3 <= 14) %>% 
   mutate(hh_chores_hours = rowSums(select(.,CL8, CL10, CL13), na.rm = T), # Tot HH chores hours
          # Set hours as 0 for children who do no work
          ec_work_hours = as.numeric(ifelse(CL1A == 2 & CL1B == 2 & CL1C == 2 &
@@ -35,10 +37,9 @@ mics6_cl <- fs_mics6 %>%
                                            0, CL3)),
          # Children who work above UNICEF threshold
          ec_cl = (CB3 <= 11 & ec_work_hours >= 1) |
-           (CB3 <= 14 & ec_work_hours >= 14) |
-           (CB3 <= 17 & ec_work_hours >= 43),
+           (CB3 <= 14 & ec_work_hours >= 14),
          # Children who do more housework than UNICEF threshold
-         hh_cl = CB3 <= 14 & hh_chores_hours >= 21,
+         hh_cl = hh_chores_hours >= 21,
          # Work and HH chores combined
          total_cl = ec_cl | hh_cl,
          school = case_when(CB4 == 2 ~ "Never",
@@ -685,7 +686,7 @@ ggplot() +
 # Spatial covariates ------------------------------------------------------
 
 # Read in school location data
-school_loc_sf <- read.csv("data/gigamaps_schools/all_nga_school_locations.csv") %>% 
+school_loc_sf <- read.csv("output/data/gigamaps_schools/all_nga_school_locations.csv") %>% 
   st_as_sf(coords = c("longitude", "latitude"),
            crs = 4326)
 
