@@ -499,7 +499,7 @@ stack_school <- inla.stack(
   tag = "school_est",
   data = list(y = cbind(agg_sf$out_of_school, NA, NA), numtrials = agg_sf$total),
   A = list(1, A),
-  effects = list(data.frame(intercept_shcool = rep(1, nrow(agg_sf))),
+  effects = list(data.frame(intercept_school = rep(1, nrow(agg_sf))),
                  spatial_school = index$s)
 )
 
@@ -719,18 +719,18 @@ ggplot() +
         axis.ticks = element_blank())
 
 ggplot() +
-  geom_stars(data = pred_raster, aes(fill = exp(cl_pred_logit)/(1+exp(cl_pred_logit)))) +
-  scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
-  labs(fill = "Predicted CL risk") +
+  geom_stars(data = pred_raster, aes(fill = cl_pred_sd)) +
+  scale_fill_viridis_c(na.value = "transparent") +
+  labs(fill = "Predicted CL risk SD") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
         axis.ticks = element_blank())
 
 ggplot() +
-  geom_stars(data = pred_raster, aes(fill = exp(haz_pred_logit)/(1+exp(haz_pred_logit)))) +
-  scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
-  labs(fill = "Predicted hazardous\nwork risk") +
+  geom_stars(data = pred_raster, aes(fill = haz_pred_sd)) +
+  scale_fill_viridis_c(na.value = "transparent") +
+  labs(fill = "Predicted hazardous\nwork risk SD") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
