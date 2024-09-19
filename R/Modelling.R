@@ -459,9 +459,11 @@ agg_sf <- mics6_children_sf %>%
             haz_work = sum(haz_work),
             out_of_school = sum(out_of_school))
 
+as.data.frame(agg_sf) %>% 
+  select(cl, haz_work, out_of_school) %>% 
+  mutate(out_of_school = out_of_school) %>% 
+  GGally::ggpairs(lower = list(continuous = GGally::wrap("points", alpha = 0.05)))
 
-ggplot(agg_sf, aes(x = out_of_school, y = cl)) +
-  geom_jitter(alpha = .5)
 
 # Extract coordinates
 coords <- st_coordinates(agg_sf)
@@ -627,7 +629,7 @@ results_grid <- as.data.frame(pred_grid_coords)
 
 # Predictions for out of school
 school_idx <- inla.stack.index(stack_full, "school_pred")$data
-pred_grid$school_pred <- res$summary.fitted.values[school_idx, "mean"]
+pred_grid$school_pred_logit <- res$summary.fitted.values[school_idx, "mean"]
 
 # Predictions for CL
 cl_idx <- inla.stack.index(stack_full, "cl_pred")$data
@@ -659,29 +661,49 @@ pred_raster[rast_template == 0] <- NA
 # Plot spatial effects
 ggplot() +
   geom_stars(data = pred_raster, aes(fill = shared)) +
-  scale_fill_continuous(na.value = "transparent")
+  scale_fill_viridis_c(na.value = "transparent")
 
 ggplot() +
   geom_stars(data = pred_raster, aes(fill = shared_cl_haz)) +
-  scale_fill_continuous(na.value = "transparent")
+  scale_fill_viridis_c(na.value = "transparent")
 
 ggplot() +
   geom_stars(data = pred_raster, aes(fill = haz_specific)) +
-  scale_fill_continuous(na.value = "transparent")
+  scale_fill_viridis_c(na.value = "transparent")
 
 # Plot predictions
 ggplot() +
-  geom_stars(data = pred_raster, aes(fill = school_pred)) +
-  scale_fill_continuous(na.value = "transparent")
+  geom_stars(data = pred_raster, aes(fill = exp(school_pred)/(1+exp(school_pred)))) +
+  scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
+  labs(fill = "Predicted OOS risk") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank())
+
+ggsave("output/plots/trivariate_model/out_of_school_pred.png")
 
 ggplot() +
-  geom_stars(data = pred_raster, aes(fill = cl_pred)) +
-  scale_fill_continuous(na.value = "transparent")
+  geom_stars(data = pred_raster, aes(fill = exp(cl_pred)/(1+exp(cl_pred)))) +
+  scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
+  labs(fill = "Predicted CL risk") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank())
+
+ggsave("output/plots/trivariate_model/child_labour_pred.png")
 
 ggplot() +
-  geom_stars(data = pred_raster, aes(fill = haz_pred)) +
-  scale_fill_continuous(na.value = "transparent")
+  geom_stars(data = pred_raster, aes(fill = exp(haz_pred)/(1+exp(haz_pred)))) +
+  scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
+  labs(fill = "Predicted hazardous\nwork risk") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank())
 
+ggsave("output/plots/trivariate_model/hazardous_work_pred.png")
 
 # Spatial covariates ------------------------------------------------------
 
