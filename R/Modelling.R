@@ -737,41 +737,5 @@ ggplot() +
         axis.ticks = element_blank())
 
 
-# Spatial covariates ------------------------------------------------------
 
-# Read in school location data
-school_loc_sf <- read.csv("output/data/gigamaps_schools/all_nga_school_locations.csv") %>% 
-  st_as_sf(coords = c("longitude", "latitude"),
-           crs = 4326)
-
-rast_schools <- rast_template
-
-rast_schools$num_schools <- rast_schools %>% 
-  st_as_sf() %>%
-  st_intersects(school_loc_sf) %>% 
-  lengths()
-
-rast_schools$num_schools[rast_template$values == 0] <- NA
-
-
-ggplot() +
-  geom_stars(data = rast_schools, aes(fill = log(num_schools+1)))
-
-# Read in under 15 population raster
-
-u15_pop_r <- read_stars("data/worldpop_nga/NGA_population_v2_1_agesex/NGA_population_v2_1_agesex_under15.tif",
-                        proxy = F) %>% 
-  setNames("u15_pop")
-
-u15_pop_r
-
-
-ggplot() +
-  geom_stars(data = st_warp(u15_pop_r, rast_template),
-             aes(fill = log(u15_pop))) +
-  scale_fill_continuous(na.value = "transparent")
-  
-
-ggplot(pred_grid) +
-  geom_sf(aes(colour = cl_pred), size = 2)
 

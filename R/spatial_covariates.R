@@ -1,0 +1,77 @@
+library(sf)
+library(stars)
+library(dplyr)
+library(ggplot2)
+
+# Read in Nigeria boundary data
+nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
+                        crs = 4326) %>%
+  st_union() %>% 
+  st_geometry() 
+
+# Create a low resolution raster (to resample others)
+cell_size <- 0.1
+rast_template <- st_as_stars(nga_boundary, dx = cell_size, dy = cell_size)
+
+
+
+# School locations --------------------------------------------------------
+
+# Read in school location data
+school_loc_sf <- read.csv("output/data/gigamaps_schools/all_nga_school_locations.csv") %>% 
+  st_as_sf(coords = c("longitude", "latitude"),
+           crs = 4326)
+
+rast_schools <- rast_template
+
+rast_schools$num_schools <- rast_schools %>% 
+  st_as_sf() %>%
+  st_intersects(school_loc_sf) %>% 
+  lengths()
+
+rast_schools$num_schools[rast_template$values == 0] <- NA
+
+
+ggplot() +
+  geom_stars(data = rast_schools, aes(fill = log(num_schools+1)))
+
+# Worldpop data -----------------------------------------------------------
+
+# Read in under 15 population raster
+
+u15_pop_r <- read_stars("data/worldpop_nga/NGA_population_v2_1_agesex/NGA_population_v2_1_agesex_under15.tif",
+                        proxy = F) %>% 
+  setNames("u15_pop")
+
+u15_pop_r
+
+
+ggplot() +
+  geom_stars(data = st_warp(u15_pop_r, rast_template),
+             aes(fill = log(u15_pop))) +
+  scale_fill_continuous(na.value = "transparent") +
+  geom_sf(data = school_loc_sf, alpha = 0.1)
+
+
+ggplot(pred_grid) +
+  geom_sf(aes(colour = cl_pred), size = 2)
+
+
+primary_pop_r <- read_stars("data/worldpop_nga/NGA_SAP_1km_2020/NGA_F_M_PRIMARY_2020_1km.tif",
+                            proxy = F) %>% 
+  setNames("primary_pop")
+
+
+ggplot() +
+  geom_stars(data = primary_pop_r %>% st_warp(rast_template), aes(fill = primary_pop)) +
+  scale_fill_viridis_c(na.value = "transparent")
+
+
+building_class <- read_stars("data/worldpop_nga/building_class/NGA_building_class_metrics_v1_0_nonresidential_count.tif",
+                             proxy = F) %>% 
+  setNames("nonres_count")
+
+
+ggplot() +
+  geom_stars(data = st_warp(building_class,primary_pop_r), aes(fill = nonres_count)) +
+  scale_fill_viridis_c(na.value = "transparent")
