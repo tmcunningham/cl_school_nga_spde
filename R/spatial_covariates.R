@@ -81,14 +81,10 @@ ls_pop <- read_stars("data/landscan/landscan-global-2021-assets/landscan-global-
                      proxy = F) %>% 
   setNames("pop")
 
-stars_subset(ls_pop)
-
-
 ls_pop_nga <- ls_pop[nga_boundary]
 
 plot(ls_pop_nga)
 
-st_crop(ls_pop, st_bbox(nga_boundary)) %>% plot()
 
 
 ggplot() +
@@ -96,3 +92,21 @@ ggplot() +
 
 ls_pop[nga_boundary]
 st_bbox(nga_boundary)
+
+
+ghsl_built_c <- read_stars("data/ghsl/GHS_BUILT_C_MSZ_E2018_GLOBE_R2023A_54009_10_V1_0_R9_C19/GHS_BUILT_C_MSZ_E2018_GLOBE_R2023A_54009_10_V1_0_R9_C19.tif")%>% 
+  setNames("morph_set_zone")
+
+plot(ghsl_built_c, downsample =50, breaks  = "equal")
+
+ggplot() +
+  geom_stars(data = ghsl_built_c, aes(fill = as.factor(morph_set_zone)), downsample = 20)
+
+ghsl_land <- read_stars("data/ghsl/GHS_LAND_E2018_GLOBE_R2022A_54009_10_V1_0_R8_C19/GHS_LAND_E2018_GLOBE_R2022A_54009_10_V1_0_R8_C19.tif") %>% 
+  setNames("land")
+
+ggplot() +
+  geom_stars(data = ghsl_land, aes(fill = as.factor(land)), downsample = 50) +
+  geom_sf(data = nga_boundary)
+
+
