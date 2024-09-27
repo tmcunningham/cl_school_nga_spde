@@ -662,80 +662,116 @@ pred_raster <- st_rasterize(pred_grid, template = rast_template)
 pred_raster[rast_template == 0] <- NA
 
 # Plot spatial effects
-ggplot() +
+shared_spat_plot <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = shared)) +
-  scale_fill_viridis_c(na.value = "transparent")
+  scale_fill_viridis_c(na.value = "transparent") +
+  labs(fill = "Shared\nspatial\neffect") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggplot() +
+cl_haz_spat_plot <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = shared_cl_haz)) +
-  scale_fill_viridis_c(na.value = "transparent")
+  scale_fill_viridis_c(na.value = "transparent") +
+  labs(fill = "CL and haz\nspatial\neffect") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggplot() +
+haz_spat_plot <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = haz_specific)) +
-  scale_fill_viridis_c(na.value = "transparent")
+  scale_fill_viridis_c(na.value = "transparent") +
+  labs(fill = "Haz specific\nspatial\neffect") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
+
+spat_eff_plots <- gridExtra::grid.arrange(shared_spat_plot, cl_haz_spat_plot, haz_spat_plot, nrow = 1)
+
+ggsave("output/plots/trivariate_model/spatial_effects.png", spat_eff_plots, width = 250, units = "mm", height = 70)
+
 
 # Plot predictions
-ggplot() +
+oos_pred <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = exp(school_pred_logit)/(1+exp(school_pred_logit)))) +
   scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
-  labs(fill = "Predicted OOS risk") +
+  labs(fill = "Predicted\nOOS risk") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
-        axis.ticks = element_blank())
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggsave("output/plots/trivariate_model/out_of_school_pred.png")
+ggsave("output/plots/trivariate_model/out_of_school_pred.png", oos_pred)
 
-ggplot() +
+cl_pred <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = exp(cl_pred_logit)/(1+exp(cl_pred_logit)))) +
   scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
-  labs(fill = "Predicted CL risk") +
+  labs(fill = "Predicted\nCL risk") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
-        axis.ticks = element_blank())
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggsave("output/plots/trivariate_model/child_labour_pred.png")
+ggsave("output/plots/trivariate_model/child_labour_pred.png", cl_pred)
 
-ggplot() +
+haz_pred <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = exp(haz_pred_logit)/(1+exp(haz_pred_logit)))) +
   scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
-  labs(fill = "Predicted hazardous\nwork risk") +
+  labs(fill = "Predicted\nhazardous\nwork risk") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
-        axis.ticks = element_blank())
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggsave("output/plots/trivariate_model/hazardous_work_pred.png")
+ggsave("output/plots/trivariate_model/hazardous_work_pred.png", haz_pred)
+
+mean_pred_plots <- gridExtra::grid.arrange(oos_pred, cl_pred, haz_pred, nrow = 1)
+
+ggsave("output/plots/trivariate_model/mean_all_preds.png", mean_pred_plots, width = 250, units = "mm", height = 70)
 
 # Plot prediction SDs
-ggplot() +
+oos_pred_sd <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = school_pred_sd)) +
   scale_fill_viridis_c(na.value = "transparent") +
-  labs(fill = "Predicted OOS risk SD") +
+  labs(fill = "Predicted\nOOS risk\nSD") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
-        axis.ticks = element_blank())
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggplot() +
+cl_pred_sd <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = cl_pred_sd)) +
   scale_fill_viridis_c(na.value = "transparent") +
-  labs(fill = "Predicted CL risk SD") +
+  labs(fill = "Predicted\nCL risk\nSD") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
-        axis.ticks = element_blank())
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
-ggplot() +
+haz_pred_sd <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = haz_pred_sd)) +
   scale_fill_viridis_c(na.value = "transparent") +
-  labs(fill = "Predicted hazardous\nwork risk SD") +
+  labs(fill = "Predicted\nhazardous\nwork risk\nSD") +
   theme(axis.title = element_blank(),
         rect = element_blank(),
         axis.text = element_blank(),
-        axis.ticks = element_blank())
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
 
+sd_pred_plots <- gridExtra::grid.arrange(oos_pred_sd, cl_pred_sd, haz_pred_sd, nrow = 1)
+
+ggsave("output/plots/trivariate_model/sd_all_preds.png", sd_pred_plots, width = 250, units = "mm", height = 70)
 
 
 

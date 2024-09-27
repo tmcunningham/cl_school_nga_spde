@@ -14,7 +14,6 @@ cell_size <- 0.1
 rast_template <- st_as_stars(nga_boundary, dx = cell_size, dy = cell_size)
 
 
-
 # School locations --------------------------------------------------------
 
 # Read in school location data
@@ -63,7 +62,7 @@ primary_pop_r <- read_stars("data/worldpop_nga/NGA_SAP_1km_2020/NGA_F_M_PRIMARY_
 
 
 ggplot() +
-  geom_stars(data = primary_pop_r %>% st_warp(rast_template), aes(fill = primary_pop)) +
+  geom_stars(data = primary_pop_r, aes(fill = log(primary_pop))) +
   scale_fill_viridis_c(na.value = "transparent")
 
 
@@ -75,3 +74,25 @@ building_class <- read_stars("data/worldpop_nga/building_class/NGA_building_clas
 ggplot() +
   geom_stars(data = st_warp(building_class,primary_pop_r), aes(fill = nonres_count)) +
   scale_fill_viridis_c(na.value = "transparent")
+
+
+# LandScan pop data
+ls_pop <- read_stars("data/landscan/landscan-global-2021-assets/landscan-global-2021.tif",
+                     proxy = F) %>% 
+  setNames("pop")
+
+stars_subset(ls_pop)
+
+
+ls_pop_nga <- ls_pop[nga_boundary]
+
+plot(ls_pop_nga)
+
+st_crop(ls_pop, st_bbox(nga_boundary)) %>% plot()
+
+
+ggplot() +
+  geom_stars(data = ls_pop[nga_boundary], aes(fill = pop))
+
+ls_pop[nga_boundary]
+st_bbox(nga_boundary)
