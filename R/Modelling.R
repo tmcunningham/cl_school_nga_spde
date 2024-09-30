@@ -474,10 +474,17 @@ nga_domain <- nga_boundary %>%
   inla.sp2segment()
 
 # Create mesh
+# Fine mesh
 mesh <- inla.mesh.2d(loc = coords,
                      boundary = nga_domain,
-                     max.edge = c(.5,2),
-                     cutoff = .2)
+                     max.edge = c(.1,5),
+                     cutoff = .01)
+
+# Coarse mesh
+# mesh <- inla.mesh.2d(loc = coords,
+#                      boundary = nga_domain,
+#                      max.edge = c(.5,2),
+#                      cutoff = .2)
 
 plot(mesh)
 points(coords, col = "red", cex = .5)
@@ -774,4 +781,35 @@ sd_pred_plots <- gridExtra::grid.arrange(oos_pred_sd, cl_pred_sd, haz_pred_sd, n
 ggsave("output/plots/trivariate_model/sd_all_preds.png", sd_pred_plots, width = 250, units = "mm", height = 70)
 
 
+# Spatial covariates model ------------------------------------------------
+
+# Join child data to sf and drop NAs in outcomes
+mics6_children_sf <- mics6_sf %>%
+  right_join(filter(mics6_children, !is.na(total_cl), !is.na(out_of_school), !is.na(haz_work)), 
+             by = "HH1", multiple = "all")
+
+# Sf object with aggregated cluster level CL and school attendance
+agg_sf <- mics6_children_sf %>% 
+  group_by(HH1) %>% 
+  summarise(total = n(),
+            cl = sum(total_cl),
+            haz_work = sum(haz_work),
+            out_of_school = sum(out_of_school))
+
+# Read in WorldPop population density 2020 raster
+wp_pd_r <- read_stars("data/worldpop_nga/nga_pd_2020_1km.tif") %>% 
+  setNames("pop_dens")
+
+ggplot() +
+  geom_stars(data = wp_pd_r, aes(fill = pop_dens)) +
+  geom_sf(data = agg_sf) +
+  geom_sf(data = nga_boundary, fill = NA)
+
+# Spatial join pd data with MICS  
+agg_sf_pd <- wp_pd_r %>% 
+  st_join(agg_sf, what = "inner")
+
+ggplot() +
+  geom_sf(data = agg_sf_pd, aes(color = log(pop_dens))) +
+  scale_color_viridis_c()
 

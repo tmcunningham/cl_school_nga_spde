@@ -110,3 +110,11 @@ ggplot() +
   geom_sf(data = nga_boundary)
 
 
+read.csv("data/worldpop_nga/nga_pd_2020_1km_ASCII_XYZ/nga_pd_2020_1km_ASCII_XYZ.csv") %>% 
+  st_as_sf(coords = c("X", "Y"), crs = 4326) %>% 
+  ggplot() +
+  geom_sf(aes(fill = log(Z)))
+
+read_stars("data/worldpop_nga/nga_pd_2020_1km.tif") %>% 
+  setNames("pop_dens")
+
