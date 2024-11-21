@@ -3,7 +3,7 @@ library(dplyr) # For wrangling
 library(INLA) # For modelling
 library(sf) # for spatial manipulation
 library(ggplot2) # For plotting
-library(stars) # For deiling with raster
+library(stars) # For dealing with raster
 
 # Read in HH data
 hh_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
@@ -701,7 +701,7 @@ haz_spat_plot <- ggplot() +
 
 spat_eff_plots <- gridExtra::grid.arrange(shared_spat_plot, cl_haz_spat_plot, haz_spat_plot, nrow = 1)
 
-ggsave("output/plots/trivariate_model/spatial_effects.png", spat_eff_plots, width = 250, units = "mm", height = 70)
+ggsave("output/plots/model_results/trivariate_model/spatial_effects.png", spat_eff_plots, width = 250, units = "mm", height = 70)
 
 
 # Plot predictions
@@ -715,7 +715,7 @@ oos_pred <- ggplot() +
         axis.ticks = element_blank(),
         panel.grid = element_blank())
 
-ggsave("output/plots/trivariate_model/out_of_school_pred.png", oos_pred)
+ggsave("output/plots/model_results/trivariate_model/out_of_school_pred.png", oos_pred)
 
 cl_pred <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = exp(cl_pred_logit)/(1+exp(cl_pred_logit)))) +
@@ -727,7 +727,7 @@ cl_pred <- ggplot() +
         axis.ticks = element_blank(),
         panel.grid = element_blank())
 
-ggsave("output/plots/trivariate_model/child_labour_pred.png", cl_pred)
+ggsave("output/plots/model_results/trivariate_model/child_labour_pred.png", cl_pred)
 
 haz_pred <- ggplot() +
   geom_stars(data = pred_raster, aes(fill = exp(haz_pred_logit)/(1+exp(haz_pred_logit)))) +
@@ -812,4 +812,17 @@ agg_sf_pd <- wp_pd_r %>%
 ggplot() +
   geom_sf(data = agg_sf_pd, aes(color = log(pop_dens))) +
   scale_color_viridis_c()
+
+ggplot(agg_sf_pd) +
+  geom_point(aes(x = log(pop_dens), y = out_of_school / total))
+
+agg_sf_schools <- rast_schools %>% 
+  st_join(agg_sf, what = "inner")
+
+agg_sf_schools %>% 
+  as.data.frame() %>% 
+  ggplot(aes(x = log(schools_per_pop), y = out_of_school/total)) +
+  geom_point()
+
+
 

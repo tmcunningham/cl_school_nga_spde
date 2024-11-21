@@ -2,12 +2,18 @@ library(sf)
 library(stars)
 library(dplyr)
 library(ggplot2)
+library(spatstat)
 
 # Read in Nigeria boundary data
 nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
                         crs = 4326) %>%
   st_union() %>% 
   st_geometry() 
+
+
+st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp", crs = 4326) %>% 
+  plot()
+
 
 # Create a low resolution raster (to resample others)
 cell_size <- 0.1
@@ -21,18 +27,63 @@ school_loc_sf <- read.csv("output/data/gigamaps_schools/all_nga_school_locations
   st_as_sf(coords = c("longitude", "latitude"),
            crs = 4326)
 
-rast_schools <- rast_template
+# Read in primary and secondary age population data
+primary_pop_r <- read_stars("data/worldpop_nga/NGA_SAP_1km_2020/NGA_F_M_PRIMARY_2020_1km.tif",
+                            proxy = F) %>% 
+  setNames("primary_pop")
 
+secondary_pop_r <- read_stars("data/worldpop_nga/NGA_SAP_1km_2020/NGA_F_M_SECONDARY_2020_1km.tif",
+                              proxy = F) %>% 
+  setNames("secondary_pop")
+
+# Combine primary and secondary age rasters
+rast_schools <- c(primary_pop_r, secondary_pop_r)
+
+# Create attribute for number of schools in pixel
 rast_schools$num_schools <- rast_schools %>% 
   st_as_sf() %>%
   st_intersects(school_loc_sf) %>% 
   lengths()
 
+st_as_sf(rast_template, as_points = T) %>% 
+  st_buffer(dist = units::as_units(2, "km"))
+
 rast_schools$num_schools[rast_template$values == 0] <- NA
 
 
 ggplot() +
-  geom_stars(data = rast_schools, aes(fill = log(num_schools+1)))
+  geom_stars(data = rast_schools, aes(fill = log(per_pop+0.1))) +
+  scale_fill_viridis_c()
+
+
+school_ppp <- school_loc_sf$geometry %>% 
+  st_transform(26393) %>% 
+  as.ppp()
+
+Window(school_ppp) <- as.owin(nga_boundary %>% st_transform(26393))
+
+school_ppp_km <- rescale(school_ppp, 1000, "km")
+
+plot(school_ppp)
+
+bw.diggle(school_ppp)
+bw.scott(school_ppp)
+bw.ppl(school_ppp)
+
+d_school <- density(school_ppp_km, sigma = 2, dimyx = c(1156,1441), kernel = "disc", positive = TRUE)
+
+plot(d_school)
+
+d_school_stars <- st_as_stars(d_school) %>% 
+  setNames("school_density")
+
+plot(d_school_stars)
+
+d_school_stars$school_d_per_pop <- d_school_stars$school_density / pd_r$pop_dens
+
+ggplot() +
+  geom_stars(data = d_school_stars, aes(fill = school_density))
+
 
 # Worldpop data -----------------------------------------------------------
 
@@ -56,9 +107,7 @@ ggplot(pred_grid) +
   geom_sf(aes(colour = cl_pred), size = 2)
 
 
-primary_pop_r <- read_stars("data/worldpop_nga/NGA_SAP_1km_2020/NGA_F_M_PRIMARY_2020_1km.tif",
-                            proxy = F) %>% 
-  setNames("primary_pop")
+
 
 
 ggplot() +
@@ -115,6 +164,19 @@ read.csv("data/worldpop_nga/nga_pd_2020_1km_ASCII_XYZ/nga_pd_2020_1km_ASCII_XYZ.
   ggplot() +
   geom_sf(aes(fill = log(Z)))
 
-read_stars("data/worldpop_nga/nga_pd_2020_1km.tif") %>% 
+pd_r <- read_stars("data/worldpop_nga/nga_pd_2020_1km.tif") %>% 
   setNames("pop_dens")
 
+pd_warped <- st_warp(pd_r, rast_template, use_gdal = T, method = "average", no_data_value = 0) %>% 
+  setNames("pop_dens")
+
+ggplot() +
+  geom_stars(data = pd_warped, aes(fill = log(pop_dens))) +
+  scale_fill_viridis_c()
+
+ggplot() +
+  geom_stars(data = pd, aes(fill = log(pop_dens))) +
+  scale_fill_viridis_c()
+
+
+rast_schools$per_pop <- rast_schools$num_schools / pd_warped$pop_dens
