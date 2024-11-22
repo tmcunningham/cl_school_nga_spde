@@ -1,0 +1,259 @@
+%% 
+%% Copyright 2007-2020 Elsevier Ltd
+%% 
+%% This file is part of the 'Elsarticle Bundle'.
+%% ---------------------------------------------
+%% 
+%% It may be distributed under the conditions of the LaTeX Project Public
+%% License, either version 1.2 of this license or (at your option) any
+%% later version.  The latest version of this license is in
+%%    http://www.latex-project.org/lppl.txt
+%% and version 1.2 or later is part of all distributions of LaTeX
+%% version 1999/12/01 or later.
+%% 
+%% The list of all files belonging to the 'Elsarticle Bundle' is
+%% given in the file `manifest.txt'.
+%% 
+
+%% Template article for Elsevier's document class `elsarticle'
+%% with numbered style bibliographic references
+%% SP 2008/03/01
+%%
+%% 
+%%
+%% $Id: elsarticle-template-num.tex 190 2020-11-23 11:12:32Z rishi $
+%%
+%%
+\documentclass[preprint,12pt]{elsarticle}
+
+%% Use the option review to obtain double line spacing
+%% \documentclass[authoryear,preprint,review,12pt]{elsarticle}
+
+%% Use the options 1p,twocolumn; 3p; 3p,twocolumn; 5p; or 5p,twocolumn
+%% for a journal layout:
+%% \documentclass[final,1p,times]{elsarticle}
+%% \documentclass[final,1p,times,twocolumn]{elsarticle}
+%% \documentclass[final,3p,times]{elsarticle}
+%% \documentclass[final,3p,times,twocolumn]{elsarticle}
+%% \documentclass[final,5p,times]{elsarticle}
+%% \documentclass[final,5p,times,twocolumn]{elsarticle}
+
+%% For including figures, graphicx.sty has been loaded in
+%% elsarticle.cls. If you prefer to use the old commands
+%% please give \usepackage{epsfig}
+
+%% The amssymb package provides various useful mathematical symbols
+\usepackage{amssymb}
+%% The amsthm package provides extended theorem environments
+%% \usepackage{amsthm}
+
+%% The lineno packages adds line numbers. Start line numbering with
+%% \begin{linenumbers}, end it with \end{linenumbers}. Or switch it on
+%% for the whole article with \linenumbers.
+%% \usepackage{lineno}
+
+\journal{}
+
+\begin{document}
+
+\begin{frontmatter}
+
+%% Title, authors and addresses
+
+%% use the tnoteref command within \title for footnotes;
+%% use the tnotetext command for theassociated footnote;
+%% use the fnref command within \author or \address for footnotes;
+%% use the fntext command for theassociated footnote;
+%% use the corref command within \author for corresponding author footnotes;
+%% use the cortext command for theassociated footnote;
+%% use the ead command for the email address,
+%% and the form \ead[url] for the home page:
+%% \title{Title\tnoteref{label1}}
+%% \tnotetext[label1]{}
+%% \author{Name\corref{cor1}\fnref{label2}}
+%% \ead{email address}
+%% \ead[url]{home page}
+%% \fntext[label2]{}
+%% \cortext[cor1]{}
+%% \affiliation{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%% \fntext[label3]{}
+
+\title{Bayesian spatial modelling of multiple child labour outcomes in Nigeria: mapping areas of excess risk}
+
+%% use optional labels to link authors explicitly to addresses:
+%% \author[label1,label2]{}
+%% \affiliation[label1]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+%%
+%% \affiliation[label2]{organization={},
+%%             addressline={},
+%%             city={},
+%%             postcode={},
+%%             state={},
+%%             country={}}
+
+\author[uom]{TomCunningham}
+
+\affiliation[uom]{organization={University of Manchester},%Department and Organization
+            addressline={Oxford Road}, 
+            city={Manchester},
+            postcode={M13 9PL},
+            country={United Kingdom}}
+
+\author[uom]{}
+\author[uom]{}
+
+
+\begin{abstract}
+%% Text of abstract
+Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+\end{abstract}
+
+%%Graphical abstract
+\begin{graphicalabstract}
+\includegraphics{grabs}
+\end{graphicalabstract}
+
+%%Research highlights
+\begin{highlights}
+\item Research highlight 1
+\item Research highlight 2
+\end{highlights}
+
+\begin{keyword}
+%% keywords here, in the form: keyword \sep keyword
+keyword one \sep keyword two
+%% PACS codes here, in the form: \PACS code \sep code
+\PACS 0000 \sep 1111
+%% MSC codes here, in the form: \MSC code \sep code
+%% or \MSC[2008] code \sep code (2000 is the default)
+\MSC 0000 \sep 1111
+\end{keyword}
+
+\end{frontmatter}
+
+%% \linenumbers
+
+%% main text
+
+\section{Introduction}
+\label{sec:intro}
+
+The United Nation's Sustainable Development Goal 8.7 aims to eradicate the worst forms of child labour and eliminate all forms of child labour by 2025.
+
+\section{Data}
+\label{sec:data}
+
+
+\section{Methods}
+\label{sec:methods}
+
+The SPDE approach was used to model a multivariate response of whether a child belonged to the lowest wealth quintile, children’s school attendance, child labour status according to the hours thresholds set out by UNICEF, and hazardous work status based on questions from the MICS survey. A multivariate approach to modelling these outcomes was taken as they are positively associated with each other and not independent. Several multivariate models are considered in this paper, all of which include a spatial component. These spatial components model a smooth continuous surface and are constructed using the SPDE approach.
+
+\subsection{SPDE approach}
+
+The SPDE approach assumes that there is an underlying spatially continuous variable that follows a Gaussian random field (GRF) influencing the output variable. This GRF has covariance given by the Matérn covariance function, which depends on the Euclidean distance ($||.||$) between two locations $s_i$ and $s_j$:
+
+$$Cov(x(s_i), x(s_j)) = \frac{\sigma^2}{2^{\nu-1}\Gamma(\nu)}(\kappa||s_i - s_j||)^\nu K_\nu (\kappa ||s_i - s_j||) $$
+
+where $\sigma^2$ is the marginal variance of the process $x$, $K_\nu$ is the modified Bessel function of the second kind, and $\kappa$ and $\nu$ are scale and smoothness parameters, respectively. The Matérn covariance function is a solution for a stochastic partial differential equation (SPDE) and \cite{lindgren2011} illustrated that an approximate solution of this SPDE could be found by using the Finite Element Method. Dividing the spatial domain into a mesh of a discrete number of non-intersecting triangles, the continuous GRF $x$ can be approximated as a discrete Gaussian Markov random field (GMRF) according to the formula
+
+$$x(s) = \sum_{k=1}^{n} \psi_k(s) x_k$$
+
+where $n$ is the number of vertices in the mesh, $\psi_k$ are basis functions that are equal to $1$ at vertex $k$ and $0$ at other vertices, and $x_k$ are Gaussian distributed weights. The joint distribution of the weights $x_k$ approximates the full distribution $x$ at the vertices. At points within the vertices, $x$ can be approximated through the basis functions, which take values based on smaller triangles within the triangles that make up the mesh. For example, at a point $s$ not located at a vertex of the mesh but within the triangle $UVW$ (where points $U$, $V$ and $W$ are vertices of the triangular mesh), the value of $x(s)$ can be approximated according to the weighted average of the values of $x$ at the surrounding vertices:
+
+$$x(s) \approx \frac{A_{sVW}}{A_{UVW}} x(U) + \frac{A_{sUW}}{A_{UVW}} x(V) + \frac{A_{sUV}}{A_{UVW}} x(W)$$
+
+where $A_{UVW}$ is the area of the larger triangle $UVW$ and the other $A$ values are the areas of the three smaller triangles contained in $UVW$ with $s$ as a vertex. In this way, the process $x$ can be approximated anywhere within the spatial domain.
+
+The SPDE approach was applied using the R-INLA and inlabru R packages.
+
+\subsection{Model specification}
+
+This paper used multivariate Bayesian spatial regression to jointly model several outcomes related to the phenomenon of child labour. These were the risks of children: being in the lowest wealth quintile, being out of school, working a number of hours that meets the threshold to be considered child labour (as outlined above), and engaging with hazardous working activities/environments (as outlined above). A multivariate model structure was used due to the correlated nature of the response variables and to allow for the comparison of estimated fixed and random effects for each outcome.
+
+\subsubsection{Basic model}
+
+Several models were developed to model the multivariate response, with all of them incorporating a spatial effect. The first of these is specified as follows. Given a true risk $p_k$ of a child being engaged in the binary outcome $k$ ($k = 0, 1, 2, 3$) at location $x_j$, the number of children observed to be engaged in outcome $k$ at location $x_j$ is assumed to follow the binomial distribution:
+
+$$Y_{j,k} \sim \text{Binomial}(n_j, p_{j,k})$$
+
+where $n_i$ is the number of children surveyed at location $j$. The risk $p_{j,k}$ is modelled according to the joint specification
+
+$$\text{logit}(p_{j,0}) = \alpha_0 + S_0(x_j)$$
+
+$$\text{logit}(p_{j,k}) = \alpha_k + S_0(x_j) + S_k(x_j)$$
+
+where $k \neq 0$, $\alpha$ are outcome-specific intercepts, $S_0(x_j)$ is a shared spatial effect, and $S_k(x_j)$ is an outcome-specific spatial effect. $S_0$ and $S_k$ are both spatial Gaussian processes, with covariance given by the Matérn function. The spatial effect for outcome $k = 0$ is shared across all models and as such is essentially a baseline from which the outcome-specific spatial effects measure how much residual spatial variation in outcome $k \neq 0$ is unaccounted for by the shared spatial effect.
+In this paper, the response of children in the lowest wealth quintile was used as the “baseline” outcome. This means that the spatial effects $S_k(x_j)$ represent the influence of location on the out of school, child labour and hazardous work outcomes beyond that already accounted for by the spatial distribution of children in the lowest wealth quintile. By comparing the spatial effects for the different outcomes (and to the baseline), it was possible to identify ways in which the effect of location differed across outcomes. In particular, the difference between these spatial effects was estimated through the use of the joint model.
+
+\\\subsubsection{Geospatial covariate model}
+
+Building on the base model above, a second model was developed which incorporated geospatial covariates. These covariates were included in the model as raster data, with a linear fixed effect of the value of each pixel on the outcome variables. With the inclusion of the geospatial covariates, the model is given by
+
+$$\text{logit}(p_{j,0}) = \alpha_0 + S_0(x_j)$$
+
+$$\text{logit}(p_{j,0}) = \alpha_k + \sum_{r} \beta_r z_{j,r} + S_0(x_j) + S_k(x_j)$$
+
+where $z_{j,r}$ is the value of the $r^{\text{th}}$ covariate at location $x_j$ and $\beta_r$ is the coefficient of the $r^{\text{th}}$ covariate. All other notation is the same as above. It is important to note that the first equation is the same as in the previous model and does not depend on covariates. Under this specification, $S_0(x_j)$ represents the spatial effect of a “background” risk for each outcome, based on the spatial risk of a child being in the lowest wealth quintile. The outcome-specific spatial effects $S_k(x_j)$ represent the represent the residual spatial effect in each outcome after both the effect of the covariates and the shared spatial effect $S_0(x_j)$ have been accounted for.
+
+The geospatial covariates used in the model were the log of population density, density of cropland, and school to pupil ratio.  The data were sourced according to section @datasection and were formatted as a raster with a resolution of 1km x 1km. This was the resolution of the population density data, but as land use was provided at 100m x 100m, the density of cropland in each 1km x 1km pixel was calculated as the proportion of 100m$^2$ squares classified as cropland. Cropland was chosen to be included as one of the geospatial covariates here due to the high proportion of child labourers working in agriculture \cite{???}. School to pupil ratio was approximated as the number of schools within a 2km radius of the centroid of each 1km$^2$ pixel divided by the total estimated school-age population (primary and secondary) within that pixel. While this method is not a perfect measure of school accessibility, the buffer zone allows for a slightly smoother variable than simply counting the number of schools in each pixel, and reflects the fact that children may travel to school (although the displacement of survey clusters meant that calculation of distance to schools would have been unwise). The distance of 2km was chosen for the buffer, as this aligns with Nigeria’s UBE policy that no child should have to travel more than 2km to school \cite{???}. This covariate provides an aggregated analogue of pupil-to-teacher ratio, a variable commonly used in models of child labour \cite{???}, although it was not possible to account for the size of schools due to constraints of the data available.
+
+One major benefit of using the first two spatial models outlined here is they allow for prediction. The base model, which only accounts for spatial effects, allows prediction across the whole study area automatically, while the second model, which incorporates geospatial covariates, allows for prediction at all locations where covariate data is available. The covariates considered here are given across the whole of Nigeria at a 1km x 1km resolution, and so prediction is again possible everywhere at this scale.
+
+#### Multilevel model with individual covariates
+
+The third model was developed with a multilevel structure in order to incorporate individual-level covariates that were present in the MICS survey data. As these covariates were not available across the study region (and only at the cluster locations), this model was unable to be used for prediction and instead designed for inference only. For child $i$ in cluster $j$, the child’s status of outcome $k$ (for $k$ \neq 0$) is assumed to follow a Bernoulli distribution:
+
+$$Y_{i,j,k} \sim \text{Bernoulli}(p_{i,j,k})$$
+
+where $p_{i,j,k}$ is the true risk of a child being engaged in outcome $k$ and is modelled according to
+
+$$\text{logit}(p_{i,j,k}) =  \sum_{r} \beta_r z_{i,j,r}  + \gamma_{j,k}$$
+
+where $\beta_r$ are coefficients of individual-level covariates $z_{i,j,r}$ and $\gamma_k$ is a random effect given by
+
+$$\gamma_{j,k} = \alpha_k + u_{j,k} + S_0(x_j) + S_k(x_j)$$
+
+and $u_{j,k}$ is a cluster-level random intercept and all other notation is as above. Note that the baseline equation in this model is the same as that used in the two previous models and its outcome is the cluster-level risk of a child engaging in child labour (rather than the individual-level risk given by this formula). This model includes both a spatial random effect (given by $S_0(x_j) + S_k(j)$) and a non-spatial random effect ($u_{j,k}$).
+
+The individual-level covariates used as the $z_{i,j,r}$ were taken from the MICS survey data. Covariates used were child’s sex, age of the child, household size, highest level of education achieved by child’s mother, and the religion of the head of the child’s household. 
+
+%% The Appendices part is started with the command \appendix;
+%% appendix sections are then done as normal sections
+\appendix
+
+\section{Sample Appendix Section}
+\label{sec:sample:appendix}
+Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor section \ref{sec:sample1} incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+%% If you have bibdatabase file and want bibtex to generate the
+%% bibitems, please use
+%%
+ \bibliographystyle{elsarticle-num} 
+ \bibliography{cas-refs}
+
+%% else use the following coding to input the bibitems directly in the
+%% TeX file.
+
+% \begin{thebibliography}{00}
+
+% %% \bibitem{label}
+% %% Text of bibliographic item
+
+% \bibitem{}
+
+% \end{thebibliography}
+\end{document}
+\endinput
+%%
+%% End of file `elsarticle-template-num.tex'.
