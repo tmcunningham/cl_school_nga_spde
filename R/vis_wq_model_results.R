@@ -82,7 +82,8 @@ save_spat_eff_plot <- function(pred, effect, fill_label, out_folder) {
   
   p_mean <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
-    scale_fill_viridis_c(na.value = "transparent") +
+    scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
+                         na.value = "transparent") +
     labs(fill = paste("Mean", fill_label)) +
     theme(axis.title = element_blank(),
           rect = element_blank(),
@@ -90,7 +91,9 @@ save_spat_eff_plot <- function(pred, effect, fill_label, out_folder) {
           axis.ticks = element_blank(),
           panel.grid = element_blank())
   
-  ggsave(paste0("output/plots/model_results/",  out_folder, "/mean_", effect, ".png"), p_mean)
+  ggsave(paste0("output/plots/model_results/",  out_folder, "/mean_", effect, ".png"), 
+         p_mean,
+         dpi = 1000)
   
   p_sd <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = sd)) +
@@ -102,7 +105,9 @@ save_spat_eff_plot <- function(pred, effect, fill_label, out_folder) {
           axis.ticks = element_blank(),
           panel.grid = element_blank())
   
-  ggsave(paste0("output/plots/model_results/", out_folder, "/sd_", effect,".png"), p_sd)
+  ggsave(paste0("output/plots/model_results/", out_folder, "/sd_", effect,".png"), 
+         p_sd,
+         dpi = 1000)
   
 }
 
@@ -120,23 +125,6 @@ pred_list <- list(list(spat_pred,"lwq_spatial_only_model"),
 
 
 
-pred_stars <- st_as_stars(as(ind_pred[["cl_spec"]], "SpatialPixelsDataFrame"))
-
-p_mean <- ggplot() +
-  geom_stars(data = pred_stars, aes(fill = mean)) +
-  scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
-                       #rescaler = ~ scales::rescale_mid(.x, mid = 0),
-                       na.value = "transparent") +
-  theme(axis.title = element_blank(),
-        rect = element_blank(),
-        axis.text = element_blank(),
-        axis.ticks = element_blank(),
-        panel.grid = element_blank())
-
-
-
-
-
 for (i in 1:length(pred_list)) {
   obj <- pred_list[[i]][[1]]
   model_name <- pred_list[[i]][[2]]
@@ -150,13 +138,15 @@ for (i in 1:length(pred_list)) {
 }
 
 # Plot predictions
-save_pred_plot <- function(pred, effect, fill_label, out_folder) {
+save_pred_plot <- function(pred, effect, fill_label, out_folder, pal) {
   
   pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
   
   p_mean <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
-    scale_fill_viridis_c(na.value = "transparent", limits = c(0, 1)) +
+    scale_fill_distiller(palette = pal, 
+                         na.value = "transparent", 
+                         limits = c(0, 1)) +
     labs(fill = paste("Mean", fill_label)) +
     theme(axis.title = element_blank(),
           rect = element_blank(),
@@ -181,10 +171,11 @@ save_pred_plot <- function(pred, effect, fill_label, out_folder) {
 }
 
 pred_eff_df <- data.frame(eff = c("pred_oos","pred_cl", "pred_haz"),
-                          lab = c("predicted\nOOS risk", "predicted\nCL risk", "predicted\nhazardous\nwork risk"))
+                          lab = c("predicted\nOOS risk", "predicted\nCL risk", "predicted\nhazardous\nwork risk"),
+                          pal = c("Blues", "Greens", "Reds"))
 
-pred_list_no_ind <- list(list(spat_pred,"spatial_only_model"),
-                         list(covar_pred, "geospat_covar_model"))
+pred_list_no_ind <- list(list(spat_pred,"lwq_spatial_only_model"),
+                         list(covar_pred, "lwq_geospat_covar_model"))
 
 
 for (i in 1:length(pred_list_no_ind)) {
@@ -194,8 +185,9 @@ for (i in 1:length(pred_list_no_ind)) {
   for(j in 1:nrow(pred_eff_df)) {
     eff <- pred_eff_df$eff[j]
     lab <- pred_eff_df$lab[j]
+    pal <- pred_eff_df$pal[j]
     
-    save_pred_plot(obj, eff, lab, model_name)
+    save_pred_plot(obj, eff, lab, model_name, pal)
   }
 }
 
