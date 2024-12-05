@@ -4,7 +4,62 @@ library(INLA)
 library(sf)
 library(stars)
 library(dplyr)
+library(terra)
+library(tidyterra)
+library(egg)
+library(kableExtra)
 
+options(scipen = 999)
+
+# Read in spatial covariates raster
+spat_covars_r <- rast("output/data/spatial_covariate_1km_raster.tif")
+
+# Function to plot spatial covariates
+plot_spat_covars <- function(raster, layer, breaks = NULL, fill_label,
+                             transf = NULL, maxcell = ncell(raster)) {
+  
+  ggplot() +
+    geom_spatraster(data = raster[[layer]],
+                    maxcell = maxcell) +
+    {if(!is.null(transf))scale_fill_terrain_c(na.value = "transparent", 
+                         trans = transf, 
+                         breaks = breaks,
+                         name = fill_label)
+      } +
+    {if(is.null(transf))
+      scale_fill_terrain_c(na.value = "transparent",
+                           breaks = breaks,
+                           name = fill_label)
+      } +
+    theme(axis.title = element_blank(),
+          rect = element_blank(),
+          axis.text = element_blank(),
+          axis.ticks = element_blank(),
+          panel.grid = element_blank(),
+          legend.position = "bottom",
+          text = element_text(size = 10))
+}
+
+# Plot spatial covariates
+pop_dens_p <- plot_spat_covars(spat_covars_r, "pop_dens", breaks = c(0,5,50,500,5000,50000), 
+                               fill_label = "Population\ndensity", transf = "log1p")
+
+ggsave("output/plots/paper/log_pop_dens.png", pop_dens_p)
+
+schools_pop_p <- plot_spat_covars(spat_covars_r, "schools_per_pop", breaks = c(0, 1, 3, 9),
+                                  fill_label = "Schools \nwithin 2km\nper school age\npopulation", 
+                                  transf = "log1p")
+
+ggsave("output/plots/paper/schools_per_pop.png", schools_pop_p)
+
+cropland_p <- plot_spat_covars(spat_covars_r, "cropland_prop", breaks = c(0, .25, .5, .75, 1),
+                               fill_label = "Cropland\nproportion")
+
+ggsave("output/plots/paper/cropland.png", cropland_p)
+
+g <- ggarrange(pop_dens_p, schools_pop_p, cropland_p, nrow = 1)
+
+ggsave("output/plots/paper/geospat_covars.png", g, height = 3, width = 10)
 
 # Read in Nigeria boundary data
 nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
@@ -62,6 +117,25 @@ spat_eff_df <- data.frame(eff = c("lwq_spat",
 pred_list <- list(list(spat_pred,"lwq_spatial_only_model"),
                   list(covar_pred, "lwq_geospat_covar_model"),
                   list(ind_pred, "lwq_ind_covar_model"))
+
+
+
+pred_stars <- st_as_stars(as(ind_pred[["cl_spec"]], "SpatialPixelsDataFrame"))
+
+p_mean <- ggplot() +
+  geom_stars(data = pred_stars, aes(fill = mean)) +
+  scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
+                       #rescaler = ~ scales::rescale_mid(.x, mid = 0),
+                       na.value = "transparent") +
+  theme(axis.title = element_blank(),
+        rect = element_blank(),
+        axis.text = element_blank(),
+        axis.ticks = element_blank(),
+        panel.grid = element_blank())
+
+
+
+
 
 for (i in 1:length(pred_list)) {
   obj <- pred_list[[i]][[1]]
@@ -132,7 +206,8 @@ covar_fit$summary.fixed %>%
   tidyr::separate_wider_delim(geospat_covar,"_",names = c("outcome", "geospat_covar"), too_many = "merge") %>% 
   select(outcome, geospat_covar, mean, sd, `0.025quant`, `0.975quant`) %>% 
   arrange(geospat_covar) %>% 
-  write.csv("output/tables/lwq_geospat_covar_model_coefs.csv")
+  write.csv("output/tables/lwq_geospat_covar_model_coefs.csv",
+            row.names = F)
 
 # Save mutilevel individual covars table
 bind_rows(ind_fit$summary.random$oos_fixed %>% mutate(outcome = "OOS"),
@@ -142,6 +217,31 @@ bind_rows(ind_fit$summary.random$oos_fixed %>% mutate(outcome = "OOS"),
   mutate(outcome = factor(outcome, levels = c("OOS", "CL", "Haz. work"), ordered = T)) %>% 
   arrange(covariate, outcome) %>% 
   filter(covariate != "(Intercept)")%>% 
-  write.csv("output/tables/lwq_ind_covar_model_coefs.csv")
+  write.csv("output/tables/lwq_ind_covar_model_coefs.csv",
+            row.names = F)
 
+# Function to create table of results for one outcome
+prep_ind_covars <- function(table, dp = 2){
+  table %>% 
+    select(mean, sd, `0.025quant`, `0.975quant`) %>% 
+    mutate(across(where(is.numeric), ~round(.x, 4)),
+           CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")")) %>%
+    select(-c(`0.025quant`, `0.975quant`))
+}
+
+# Create kable table for rsults for all outcomes
+lapply(X = ind_fit$summary.random[c("oos_fixed", "cl_fixed", "haz_fixed")],
+       FUN = prep_ind_covars) %>% 
+  bind_cols(covar = ind_fit$summary.random$oos_fixed$ID, .) %>% 
+  kable(format = "latex", 
+        col.names = c("Covariate", 
+                     rep(c("Mean", "SD", "95% CI"),3)),
+        booktabs = T,
+        label = "indcovars",
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of individual-level covariates in the multilevel model.") %>%
+  add_header_above(.,c(" " = 1, "Out of school" = 3, "Child labour hours" = 3,
+                       "Hazardous work" = 3)) %>%
+  collapse_rows(columns = c(1), valign = "middle")%>%
+  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  save_kable("output/tables/paper/ind_covars.tex")
 
