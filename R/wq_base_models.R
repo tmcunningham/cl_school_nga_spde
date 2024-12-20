@@ -297,7 +297,7 @@ mics6_children_model_sf <- mics6_children_sf %>%
 # Remove reference categories and other columns not used for fixed effects
 ref_levels <- c("sex_male", "mother_ed_none",
                 "hh_head_relig_christianity", "clust", "out_of_school", "cl", "haz_work",
-                "geometry")
+                "geometry", "lowest_wq")
 covar_levels <- setdiff(names(mics6_children_model_sf),ref_levels)
 
 # Extract coordinates
