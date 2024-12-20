@@ -8,6 +8,7 @@ library(terra)
 library(tidyterra)
 library(egg)
 library(kableExtra)
+library(stringr)
 
 options(scipen = 999)
 
@@ -212,16 +213,50 @@ bind_rows(ind_fit$summary.random$oos_fixed %>% mutate(outcome = "OOS"),
   write.csv("output/tables/lwq_ind_covar_model_coefs.csv",
             row.names = F)
 
-# Function to create table of results for one outcome
-prep_ind_covars <- function(table, dp = 2){
+
+# Create kable table for covar coeff results
+covar_fit$summary.fixed %>% 
+  tibble::rownames_to_column() %>% 
+  mutate(outcome = ifelse(grepl("Intercept", rowname), 
+                          tolower(str_split_i(rowname, "_", 2)),
+                          str_split_i(rowname, "_", 1)),
+         outcome = ifelse(outcome == "school", "oos", outcome),
+         var = ifelse(grepl("Intercept", rowname), 
+                      "(Intercept)",
+                      str_split_fixed(rowname, "_", 2)[as.numeric(rownames(.)), 2]),
+         across(where(is.numeric), ~round(.x, 4)),
+         CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")")) %>% 
+  select(outcome, var, mean, sd, CI) %>% 
+  filter(outcome != "lwq") %>% 
+  tidyr::pivot_wider(id_cols = var,names_from = outcome, values_from = c(mean, sd, CI)) %>% 
+  select(var, paste(rep(c("mean", "sd", "CI"),3), c(rep("oos",3),rep("cl",3), rep("haz",3)), sep = "_")) %>% 
+  mutate(var = case_when(var == "log_pop_dens" ~ "Log population density",
+                         var == "schools" ~ "School availability",
+                         var == "cropland" ~ "Cropland proportion",
+                         TRUE ~ var)) %>% 
+  kable(format = "latex", 
+        col.names = c("Covariate", 
+                      rep(c("Mean", "SD", "95% CI"),3)),
+        booktabs = T,
+        label = "indcovars",
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of geospatial covariates in the geospatial model.") %>%
+  add_header_above(.,c(" " = 1, "Out of school" = 3, "Child labour hours" = 3,
+                       "Hazardous work" = 3)) %>%
+  collapse_rows(columns = c(1), valign = "middle")%>%
+  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  save_kable("output/tables/paper/geospat_covars.tex")
+  
+
+# Function to create table of individual covariate results for one outcome
+prep_ind_covars <- function(table, dp = 4){
   table %>% 
     select(mean, sd, `0.025quant`, `0.975quant`) %>% 
-    mutate(across(where(is.numeric), ~round(.x, 4)),
+    mutate(across(where(is.numeric), ~round(.x, dp)),
            CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")")) %>%
     select(-c(`0.025quant`, `0.975quant`))
 }
 
-# Create kable table for rsults for all outcomes
+# Create kable table for individual covariate results for all outcomes
 lapply(X = ind_fit$summary.random[c("oos_fixed", "cl_fixed", "haz_fixed")],
        FUN = prep_ind_covars) %>% 
   bind_cols(covar = ind_fit$summary.random$oos_fixed$ID, .) %>% 
