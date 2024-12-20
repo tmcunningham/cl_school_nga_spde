@@ -367,7 +367,8 @@ ind_lik_haz <- like(family = "binomial",
 )
 
 # Fit model with individual-level covariates
-ind_fit <- bru(cmp, ind_lik_lwq, ind_lik_oos, ind_lik_cl, ind_lik_haz)
+ind_fit <- bru(cmp, ind_lik_lwq, ind_lik_oos, ind_lik_cl, ind_lik_haz,
+               options = bru_options(bru_inital = ind_fit))
 saveRDS(ind_fit, "output/models/lwq_ind_fit.rds")
 
 # Predict ind model
