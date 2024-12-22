@@ -272,3 +272,14 @@ lapply(X = ind_fit$summary.random[c("oos_fixed", "cl_fixed", "haz_fixed")],
   kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
   save_kable("output/tables/paper/ind_covars.tex")
 
+get_fitm <- function(fit, measure = "dic") {
+  fit[[measure]][[measure]]
+}
+
+data.frame(Model = c("Spatial only", "Geospatial covariates", "Multilevel model"),
+           DIC = unlist(lapply(list(spat_fit, covar_fit, ind_fit), get_fitm)),
+           WAIC = unlist(lapply(list(spat_fit, covar_fit, ind_fit), get_fitm, "waic"))) %>% 
+  kable(format = "latex",
+        caption = "Dirichlet information criterion (DIC) and Watanabe–Akaike information criterion (WAIC) for all three models.") %>%
+  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  save_kable("output/tables/paper/dic_waic.tex")
