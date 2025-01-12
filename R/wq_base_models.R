@@ -33,6 +33,7 @@ nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shap
   st_union() %>% 
   nngeo::st_remove_holes()
 
+
 # Create new binary variables for economic CL, HH chores CL and total CL (either)
 # Based on UNICEF classification
 # ONLY look at those 14 and younger
@@ -77,7 +78,7 @@ mics6_children_sf <- mics6_sf %>%
 # Sf object with aggregated cluster level CL and school attendance
 # Transform CRS to be flat - need to get distance measure in e.g. metres
 agg_sf <- mics6_children_sf %>% 
-  group_by(clust = HH1) %>% 
+  group_by(clust = as.integer(HH1)) %>% 
   summarise(total = n(),
             cl = sum(total_cl),
             haz_work = sum(haz_work),
@@ -101,6 +102,11 @@ spat_covars_r <- scale(spat_covars_r) %>%
 # Aggregated covariate raster for quicker computation
 #spat_covars_r <- aggregate(spat_covars_r, 5)
 
+# Bind covar raster with cluster sf
+covar_sf <- bind_cols(agg_sf, extract(spat_covars_r, agg_sf, ID = F))
+
+# Spatial DF for prediction
+pred_df <- as(raster::stack(spat_covars_r), "SpatialPointsDataFrame")
 
 # Model setup -------------------------------------------------------------------
 
@@ -111,8 +117,8 @@ coords <- st_coordinates(agg_sf)
 # Finer mesh for actual results
 mesh <- inla.mesh.2d(loc = coords,
                      boundary = nga_boundary,
-                     max.edge = c(25,75),
-                     cutoff = 5,
+                     max.edge = c(50,75),
+                     cutoff = 10,
                      max.n = c(48000, 16000),
                      crs = epsg32632km)
 
@@ -132,8 +138,9 @@ points(coords, col = "red", cex = .5)
 # And sigma (s0, prob that sd is greater than s0)
 spde_model <- inla.spde2.pcmatern(mesh = mesh, 
                                   alpha = 2, 
-                                  prior.range = c(30, 0.05),
+                                  prior.range = c(1000, 0.5),
                                   prior.sigma = c(10, 0.01))
+
 
 # Specify all model components
 cmp <- ~ -1 + Intercept_LWQ(1) + Intercept_School(1) + Intercept_CL(1) + Intercept_Haz(1) +
@@ -141,25 +148,24 @@ cmp <- ~ -1 + Intercept_LWQ(1) + Intercept_School(1) + Intercept_CL(1) + Interce
   oos_spec(geometry, model = spde_model) +
   cl_spec(geometry, model = spde_model) + 
   haz_spec(geometry, model = spde_model) +
-  oos_log_pop_dens(spat_covars_r$log_pop_dens, model = "linear") +
-  cl_log_pop_dens(spat_covars_r$log_pop_dens, model = "linear") +
-  haz_log_pop_dens(spat_covars_r$log_pop_dens, model = "linear") +
-  oos_schools(spat_covars_r$log_schools_per_pop, model = "linear") +
-  cl_schools(spat_covars_r$log_schools_per_pop, model = "linear") +
-  haz_schools(spat_covars_r$log_schools_per_pop, model = "linear") +
-  oos_cropland(spat_covars_r$cropland_prop, model = "linear") +
-  cl_cropland(spat_covars_r$cropland_prop, model = "linear") +
-  haz_cropland(spat_covars_r$cropland_prop, model = "linear") +
-  oos_svc_log_pop_dens(geometry, weights = spat_covars_r$log_pop_dens, model = spde_model) +
-  cl_svc_log_pop_dens(geometry, weights = spat_covars_r$log_pop_dens, model = spde_model) +
-  haz_svc_log_pop_dens(geometry, weights = spat_covars_r$log_pop_dens, model = spde_model) +
-  oos_svc_schools(geometry, weights = spat_covars_r$log_schools_per_pop, model = spde_model) +
-  cl_svc_schools(geometry, weights = spat_covars_r$log_schools_per_pop, model = spde_model) +
-  haz_svc_schools(geometry, weights = spat_covars_r$log_schools_per_pop, model = spde_model) +
-  oos_svc_cropland(geometry, weights = spat_covars_r$cropland_prop, model = spde_model) +
-  cl_svc_cropland(geometry, weights = spat_covars_r$cropland_prop, model = spde_model) +
-  haz_svc_cropland(geometry, weights = spat_covars_r$cropland_prop, model = spde_model)
-
+  oos_log_pop_dens(log_pop_dens, model = "linear") +
+  cl_log_pop_dens(log_pop_dens, model = "linear") +
+  haz_log_pop_dens(log_pop_dens, model = "linear") +
+  oos_schools(log_schools_per_pop, model = "linear") +
+  cl_schools(log_schools_per_pop, model = "linear") +
+  haz_schools(log_schools_per_pop, model = "linear") +
+  oos_cropland(cropland_prop, model = "linear") +
+  cl_cropland(cropland_prop, model = "linear") +
+  haz_cropland(cropland_prop, model = "linear") +
+  oos_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
+  cl_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
+  haz_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
+  oos_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+  cl_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+  haz_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+  oos_svc_cropland(geometry, weights = cropland_prop, model = spde_model) +
+  cl_svc_cropland(geometry, weights = cropland_prop, model = spde_model) +
+  haz_svc_cropland(geometry, weights = cropland_prop, model = spde_model)
 
 
 # Empty spatial model -----------------------------------------------------
@@ -173,26 +179,26 @@ spat_fmla.haz <- haz_work ~ Intercept_Haz + lwq_spat + haz_spec
 # Create likelihoods
 spat_lik_lwq <- like(family = "binomial",
                      formula = spat_fmla.lwq,
-                     Ntrials = agg_sf$total,
-                     data = agg_sf
+                     Ntrials = covar_sf$total,
+                     data = covar_sf
 )
 
 spat_lik_oos <- like(family = "binomial",
                      formula = spat_fmla.oos,
-                     Ntrials = agg_sf$total,
-                     data = agg_sf
+                     Ntrials = covar_sf$total,
+                     data = covar_sf
 )
 
 spat_lik_cl <- like(family = "binomial",
                     formula = spat_fmla.cl,
-                    Ntrials = agg_sf$total,
-                    data = agg_sf
+                    Ntrials = covar_sf$total,
+                    data = covar_sf
 )
 
 spat_lik_haz <- like(family = "binomial",
                      formula = spat_fmla.haz,
-                     Ntrials = agg_sf$total,
-                     data = agg_sf
+                     Ntrials = covar_sf$total,
+                     data = covar_sf
 )
 
 # Fit model
@@ -208,10 +214,10 @@ spat_fit <- bru(cmp, spat_lik_lwq, spat_lik_oos, spat_lik_cl, spat_lik_haz,
 )
 
 # Save fit
-saveRDS(spat_fit, file = "output/models/lwq_spat_fit.rds")
+saveRDS(spat_fit, file = "output/models/mesh2_wp_lwq_spat_fit.rds")
 
 # Predict empty model
-spat_pred <- predict(spat_fit, as(raster::raster(spat_covars_r), "SpatialPointsDataFrame"), 
+spat_pred <- predict(spat_fit, pred_df, 
                      ~list(
                        logit_lwq = Intercept_LWQ + lwq_spat,
                        logit_oos = Intercept_School + lwq_spat + oos_spec,
@@ -228,11 +234,10 @@ spat_pred <- predict(spat_fit, as(raster::raster(spat_covars_r), "SpatialPointsD
                        oos_spec = oos_spec,
                        cl_spec = cl_spec,
                        haz_spec = haz_spec
-                     ),
-                     num.threads = "4:1")
+                     ))
 
 # Save prediction
-saveRDS(spat_pred, file = "output/models/lwq_spat_pred.rds")
+saveRDS(spat_pred, file = "output/models/mesh2_wp_lwq_spat_pred.rds")
 
 # Model with covars -------------------------------------------------------
 
@@ -245,26 +250,26 @@ covar_fmla.haz <- haz_work ~ Intercept_Haz + lwq_spat + haz_spec + haz_log_pop_d
 # Create likelihoods
 covar_lik_lwq <- like(family = "binomial",
                       formula = covar_fmla.lwq,
-                      Ntrials = agg_sf$total,
-                      data = agg_sf
+                      Ntrials = covar_sf$total,
+                      data = covar_sf
 )
 
 covar_lik_oos <- like(family = "binomial",
                       formula = covar_fmla.oos,
-                      Ntrials = agg_sf$total,
-                      data = agg_sf
+                      Ntrials = covar_sf$total,
+                      data = covar_sf
 )
 
 covar_lik_cl <- like(family = "binomial",
                      formula = covar_fmla.cl,
-                     Ntrials = agg_sf$total,
-                     data = agg_sf
+                     Ntrials = covar_sf$total,
+                     data = covar_sf
 )
 
 covar_lik_haz <- like(family = "binomial",
                       formula = covar_fmla.haz,
-                      Ntrials = agg_sf$total,
-                      data = agg_sf
+                      Ntrials = covar_sf$total,
+                      data = covar_sf
 )
 
 # Fit model with covariates
@@ -280,10 +285,10 @@ covar_fit <- bru(cmp, covar_lik_lwq, covar_lik_oos, covar_lik_cl, covar_lik_haz,
                  )
 
 # Save model
-saveRDS(covar_fit, file = "output/models/lwq_covar_fit.rds")
+saveRDS(covar_fit, file = "output/models/mesh2_wp_lwq_covar_fit.rds")
 
 # Predict covar model
-covar_pred <- predict(covar_fit, as(raster::raster(spat_covars_r), "SpatialPointsDataFrame"), 
+covar_pred <- predict(covar_fit, as(raster::stack(spat_covars_r), "SpatialPointsDataFrame"), 
                       ~list(
                         logit_lwq = Intercept_LWQ + lwq_spat,
                         logit_oos = Intercept_School + lwq_spat + oos_spec + oos_log_pop_dens + oos_schools,
@@ -300,11 +305,10 @@ covar_pred <- predict(covar_fit, as(raster::raster(spat_covars_r), "SpatialPoint
                         oos_spec = oos_spec,
                         cl_spec = cl_spec,
                         haz_spec = haz_spec
-                      ),
-                      num.threads = "4:1")
+                      ))
 
 # Save prediction
-saveRDS(covar_pred, "output/models/lwq_covar_pred.rds")
+saveRDS(covar_pred, "output/models/mesh2_wp_lwq_covar_pred.rds")
 
 
 # SVC covar model ---------------------------------------------------------
@@ -317,26 +321,26 @@ svc_fmla.haz <- haz_work ~ Intercept_Haz + lwq_spat + haz_spec + haz_svc_log_pop
 
 svc_lik_lwq <- like(family = "binomial",
                     formula = svc_fmla.lwq,
-                    Ntrials = agg_sf$total,
-                    data = agg_sf
+                    Ntrials = covar_sf$total,
+                    data = covar_sf
 )
 
 svc_lik_oos <- like(family = "binomial",
                     formula = svc_fmla.oos,
-                    Ntrials = agg_sf$total,
-                    data = agg_sf
+                    Ntrials = covar_sf$total,
+                    data = covar_sf
 )
 
 svc_lik_cl <- like(family = "binomial",
                    formula = svc_fmla.cl,
-                   Ntrials = agg_sf$total,
-                   data = agg_sf
+                   Ntrials = covar_sf$total,
+                   data = covar_sf
 )
 
 svc_lik_haz <- like(family = "binomial",
                     formula = svc_fmla.haz,
-                    Ntrials = agg_sf$total,
-                    data = agg_sf
+                    Ntrials = covar_sf$total,
+                    data = covar_sf
 )
 
 # Fit SVC model
@@ -351,6 +355,53 @@ svc_fit <- bru(cmp, svc_lik_lwq, svc_lik_oos, svc_lik_cl, svc_lik_haz,
                ))
 
 saveRDS(svc_fit, file = "output/models/lwq_svc_fit.rds")
+
+
+# Predict on raster
+svc_pred <- predict(svc_fit, pred_df, 
+                    ~list(
+                      logit_lwq = Intercept_LWQ + lwq_spat,
+                      logit_oos = Intercept_School + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland,
+                      logit_cl = Intercept_CL + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland,
+                      logit_haz = Intercept_Haz + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland,
+                      
+                      pred_lwq = exp(Intercept_LWQ + lwq_spat)/(1+exp(Intercept_LWQ + lwq_spat)),
+                      pred_oos = exp(Intercept_School + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland)/(1+exp(Intercept_School + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland)),
+                      pred_cl = exp(Intercept_CL + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland) / (1+exp(Intercept_CL + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland)),
+                      pred_haz = exp(Intercept_Haz + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland) / (1+exp(Intercept_Haz + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland)),
+                      
+                      lwq_spat = lwq_spat,
+                      oos_spat = lwq_spat + oos_spec,
+                      cl_spat = lwq_spat + cl_spec,
+                      haz_spat = lwq_spat + haz_spec
+                      ),
+                      num.threads = "4:1")
+
+# Save prediction
+saveRDS(svc_pred, "output/models/lwq_svc_pred.rds")
+
+# Predict SVC coeffs at a 5km grid resolution
+svc_pred_df <- fm_pixels(mesh, mask = nga_boundary,
+                     dims = round(c(nga_bbox$xmax - nga_bbox$xmin, nga_bbox$ymax - nga_bbox$ymin)/5))
+
+
+svc_coef_pred <- predict(svc_fit, svc_pred_df,
+                       ~list(oos_svc_log_pop_dens = oos_svc_log_pop_dens_eval(geometry),
+                             oos_svc_schools = oos_svc_schools_eval(geometry),
+                             oos_svc_cropland = oos_svc_cropland_eval(geometry),
+                             
+                             cl_svc_log_pop_dens = cl_svc_log_pop_dens_eval(geometry),
+                             cl_svc_schools = cl_svc_schools_eval(geometry),
+                             cl_svc_cropland = cl_svc_cropland_eval(geometry),
+                             
+                             haz_svc_log_pop_dens = haz_svc_log_pop_dens_eval(geometry),
+                             haz_svc_schools = haz_svc_schools_eval(geometry),
+                             haz_svc_cropland = haz_svc_cropland_eval(geometry))) 
+
+
+ggplot() +
+  gg(data = svc_covar_r$haz_svc_schools, aes(fill = sign(q0.975) == sign(q0.025)), geom = "tile") +
+  geom_sf(data = nga_boundary, fill = NA)
 
 
 # Model with individual covars --------------------------------------------
@@ -554,6 +605,10 @@ t_ind_fit <- bru(t_cmp, t_ind_lik_lwq, t_ind_lik_oos, t_ind_lik_cl, t_ind_lik_ha
 
 
 saveRDS(t_ind_fit, "output/models/t_ind_fit.rds")
+
+
+
+
 
 
 
