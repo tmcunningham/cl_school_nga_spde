@@ -91,24 +91,15 @@ nga_gpz <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefile
 # ind_fit <- readRDS("output/models/lwq_ind_fit.rds")
 # ind_pred <- readRDS("output/models/lwq_ind_pred.rds")
 
-spat_clust_fit <- readRDS("output/models/clust_lwq_spat_fit.rds")
-covar_clust_fit <- readRDS("output/models/clust_lwq_covar_fit.rds")
-svc_clust_fit <- readRDS("output/models/clust_lwq_svc_fit.rds")
+spat_clust_fit <- readRDS("output/models/final_models/spat_fit.rds")
+covar_clust_fit <- readRDS("output/models/final_models/covar_fit.rds")
+svc_clust_fit <- readRDS("output/models/final_models/svc_fit.rds")
 
-spat_clust_pred <- readRDS("output/models/clust_lwq_spat_pred.rds")
-covar_clust_pred <- readRDS("output/models/clust_lwq_covar_pred.rds")
-svc_clust_pred <- readRDS("output/models/clust_lwq_svc_pred.rds")
+spat_clust_pred <- readRDS("output/models/final_models/spat_pred.rds")
+covar_clust_pred <- readRDS("output/models/final_models/covar_pred.rds")
+svc_clust_pred <- readRDS("output/models/final_models/svc_pred.rds")
 
-svc_clust_coef_pred <- readRDS("output/models/clust_lwq_svc_coef_pred.rds")
-
-spat_cpo <- inla.cpo(spat_clust_fit, force = T)
-covar_cpo <- inla.cpo(covar_clust_fit,force = T)
-svc_cpo <- inla.cpo(svc_clust_fit, force = T)
-
-saveRDS(spat_cpo, "output/models/spat_clust_cpo.rds")
-saveRDS(covar_cpo, "output/models/covar_clust_cpo.rds")
-saveRDS(svc_cpo, "output/models/svc_clust_cpo.rds")
-
+svc_clust_coef_pred <- readRDS("output/models/final_models/svc_coef_pred.rds")
 
 # Nigeria bounding box and aspect ratio for plots
 nga_bbox <- st_bbox(nga_boundary)
@@ -224,29 +215,104 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
 }
 
+
 spec_eff_df <- data.frame(eff = c("oos_spec", "cl_spec", "haz_spec"),
                           lab = c("OOS\nspecific spatial\neffect", 
                                   "CL\nspecific spatial\neffect", 
                                   "hazardous\nwork specific\nspatial effect"))
 
 
-# Plot mean and SD spec effect for spatial only model
-spat_spec_eff_plots <- list()
-
-for(j in 1:nrow(spec_eff_df)) {
-    eff <- spec_eff_df$eff[j]
-    lab <- spec_eff_df$lab[j]
-    
+# Plot mean and SD spec effect for all models
+save_mean_sd_plot <- function(pred, effs, labs, filename, 
+                              folder = "output/plots/paper/",
+                              heightcm = 20, widthcm = 20){
+  
+  plots <- list()
+  for(j in 1:length(effs)) {
+    eff <- effs[j]
+    lab <- labs[j]
     p1 <- plot_spat_eff_mean(pred, eff, lab)
     p2 <- plot_spat_eff_sd(pred, eff, lab)
-    spat_spec_eff_plots[[length(spat_spec_eff_plots) + 1]] <- p1
-    spat_spec_eff_plots[[length(spat_spec_eff_plots) + 1]] <- p2
+    plots[[length(plots) + 1]] <- p1
+    plots[[length(plots) + 1]] <- p2
+  }
+  pw <- wrap_plots(plots, ncol = 2)
+  
+  ggsave(paste0(folder, filename),
+         pw,
+         height = heightcm,
+         width = widthcm,
+         units = "cm")
 }
 
-spec_pw <- wrap_plots(spat_spec_eff_plots, nrow = 3)
+spec_effs <- c("oos_spec", "cl_spec", "haz_spec")
+spec_labs <- c("OOS\nspecific spatial\neffect", 
+               "CL\nspecific spatial\neffect", 
+               "hazardous\nwork specific\nspatial effect")
 
-ggsave("output/plots/paper/spat_model_spec_effs.png",
-       spec_pw,
+save_mean_sd_plot(spat_clust_pred, effs = spec_effs,
+                  labs = spec_labs,
+                  "spat_model_spec_effs.png")
+
+save_mean_sd_plot(covar_clust_pred, effs = spec_effs,
+                  labs = spec_labs,
+                  "covar_model_spec_effs.png")
+
+save_mean_sd_plot(svc_clust_pred, effs = spec_effs,
+                  labs = spec_labs,
+                  "svc_model_spec_effs.png")
+
+
+
+
+plot_spat_pred_mean <- function(pred, effect, fill_label) {
+  
+  pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  
+  p <- ggplot() +
+    geom_stars(data = pred_stars, aes(fill = mean)) +
+    geom_sf(data = nga_gpz, fill = NA) +
+    scale_fill_viridis_c(option = "magma", na.value = "transparent") +
+    labs(fill = paste("Mean", fill_label)) +
+    coord_sf() +
+    theme_bw() +
+    theme(axis.title = element_blank(),
+          legend.key.size = unit(0.7, "lines"),
+          legend.text = element_text(size = 7),
+          legend.title = element_text(size = 8))
+  # rect = element_blank(),
+  # axis.text = element_blank(),
+  # axis.ticks = element_blank(),
+  # panel.grid = element_blank())
+  
+  return(p)
+}
+
+
+pred_df <- data.frame(eff = c("pred_oos", "pred_cl", "pred_haz"),
+                          lab = c("predicted\nOOS risk", 
+                                  "predicted\nCL risk", 
+                                  "predicted\nhaz. work\nrisk"))
+
+
+# Plot mean and SD predictions for spat model
+spat_pred_plots <- list()
+pred <- spat_clust_pred
+
+for(j in 1:nrow(pred_df)) {
+  eff <- pred_df$eff[j]
+  lab <- pred_df$lab[j]
+  
+  p1 <- plot_spat_pred_mean(pred, eff, lab)
+  p2 <- plot_spat_eff_sd(pred, eff, lab)
+  spat_pred_plots[[length(spat_pred_plots) + 1]] <- p1
+  spat_pred_plots[[length(spat_pred_plots) + 1]] <- p2
+}
+
+pred_pw <- wrap_plots(spat_pred_plots, nrow = 3)
+
+ggsave("output/gisruk/abstract/spat_model_preds.png",
+       pred_pw,
        height = 20,
        width = 20,
        units = "cm")
@@ -336,7 +402,7 @@ plot_svc_mean <-  function(covar, pred) {
                            substr(covar,1,2) == "cl" ~ "Outcome: CL",
                            substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
   
-  var_lab <- case_when(grepl("log_pop_dens", covar) ~ "Var: Log pop. dens.",
+  var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
                        grepl("schools", covar) ~ "Var: School avail.",
                        grepl("cropland", covar) ~ "Var: Cropland")
   
@@ -371,7 +437,7 @@ plot_svc_range95 <-  function(covar, pred) {
                            substr(covar,1,2) == "cl" ~ "Outcome: CL",
                            substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
   
-  var_lab <- case_when(grepl("log_pop_dens", covar) ~ "Var: Log pop. dens.",
+  var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
                        grepl("schools", covar) ~ "Var: School avail.",
                        grepl("cropland", covar) ~ "Var: Cropland")
   
@@ -407,7 +473,7 @@ plot_svc_range95_tf <-  function(covar, pred) {
                            substr(covar,1,2) == "cl" ~ "Outcome: CL",
                            substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
   
-  var_lab <- case_when(grepl("log_pop_dens", covar) ~ "Var: Log pop. dens.",
+  var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
                        grepl("schools", covar) ~ "Var: School avail.",
                        grepl("cropland", covar) ~ "Var: Cropland")
   
@@ -478,7 +544,7 @@ covar_clust_fit$summary.fixed %>%
   filter(outcome != "lwq") %>% 
   tidyr::pivot_wider(id_cols = var,names_from = outcome, values_from = c(mean, sd, CI)) %>% 
   select(var, paste(rep(c("mean", "sd", "CI"),3), c(rep("oos",3),rep("cl",3), rep("haz",3)), sep = "_")) %>% 
-  mutate(var = case_when(var == "log_pop_dens" ~ "Log population density",
+  mutate(var = case_when(var == "pop_dens" ~ "Population density",
                          var == "schools" ~ "School availability",
                          var == "cropland" ~ "Cropland proportion",
                          TRUE ~ var)) %>% 
@@ -524,12 +590,58 @@ covar_clust_fit$summary.fixed %>%
 # DIC/WAIC table ----------------------------------------------------------
 
 get_fitm <- function(fit, measure = "dic") {
-  fit[[measure]][[measure]]
+  
+  if (measure =="cpo") {
+    -sum(log(fit[[measure]][[measure]][rm_idx]))
+  }
+  else if (measure == "mlik") {
+    fit[[measure]][[1]]
+  }
+  else {
+    sum(fit[[measure]][[paste0("local.", measure)]][rm_idx])
+  }
 }
+
+getfit <- function(fit) {
+  fam <- fit$dic$family
+  data.frame(dic = tapply(fit$dic$local.dic, fam, sum), 
+             waic = tapply(fit$waic$local.waic, fam, sum), 
+             cpo = tapply(fit$cpo$cpo, fam, 
+                          function(x) - sum(log(x))))
+}
+
+getfit(spat_clust_fit)
+
+
+rbind(none = getfit(spat_clust_fit), 
+      covar = getfit(covar_clust_fit), 
+      svc = getfit(svc_clust_fit)) %>% 
+  tibble::rownames_to_column(var = "model") %>% 
+  tidyr::separate_wider_delim(model, ".", names = c("model", "outcome")) %>% 
+  mutate(outcome = factor(as.numeric(outcome), levels = 1:4, 
+                          labels = c("LWQ", "OOS", "CL", "Haz. work")),
+         model = factor(model, levels = c("none", "covar", "svc"),
+                        labels = c("1 (no covariates)", "2 (linear)", "3 (SVC)"))) %>% 
+  arrange(outcome,model) %>% 
+  select(Outcome = outcome, Model = model, DIC = dic, WAIC = waic, CPO = cpo) %>% 
+  kable(format = "latex",
+        booktabs = T,
+        label = "sepdicwaic",
+        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in hazardous work (Haz. work).") %>%
+  collapse_rows(columns = 1, valign = "top") %>%
+  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  save_kable("output/tables/paper/sep_dic_waic.tex")
+
+
 
 data.frame(Model = c("Model 1 (no covariates)", "Model 2 (linear)", "Model 3 (SVC)"),
            DIC = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm)),
-           WAIC = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "waic"))) %>% 
+           WAIC = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "waic")),
+           CPO = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "cpo")),
+           MLIK = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "mlik")),
+           `DIC adj.` = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "dic", rm_lwq = T)),
+           `WAIC adj.` = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "waic", rm_lwq = T)),
+           `CPO adj.` = unlist(lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit), get_fitm, "cpo", rm_lwq = T))) %>% 
   kable(format = "latex",
         booktabs = T,
         label = "dicwaic",
@@ -576,3 +688,47 @@ lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit),
   kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
   save_kable("output/tables/paper/hyperpars.tex")
 
+
+get_hyperpar_table(spat_clust_fit) %>% 
+  kable(format = "latex",
+        col.names = c("Hyperparameter", "Outcome", 
+                      "Mean", "SD", "95% CI"),
+        booktabs = T,
+        label = "hyperpars",
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of hyperparameters of random effects for all outcomes.") %>% 
+  collapse_rows(columns = 1, valign = "top") %>%
+  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  save_kable("output/gisruk/abstract/spat_hyperpars.tex")
+
+
+get_svc_pars <- function(outcome) {
+  svc_clust_fit$summary.hyperpar %>% 
+    filter(grepl(outcome, rownames(.))) %>% 
+    tibble::rownames_to_column() %>% 
+    tidyr::separate_wider_delim(rowname, " for ", names = c("hyperpar", "out_covar")) %>% 
+    mutate(covar = case_when(grepl("pop_dens", out_covar) ~ "Pop. dens.",
+                             grepl("schools", out_covar) ~ "Schools per pop.",
+                             grepl("cropland", out_covar) ~ "Cropland")) %>%
+    mutate(across(where(is.numeric), ~round(.x, 4)),
+           CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")"),
+           hyperpar = factor(hyperpar, levels = c("Range","Stdev"),
+                             labels = c("Range", 
+                                        "Std. dev."))) %>% 
+    arrange(hyperpar) %>% 
+    select(hyperpar, covar, mean, sd, CI)
+}
+
+lapply(list("oos_svc", "cl_svc", "haz_svc"),
+       get_svc_pars) %>% 
+  purrr::reduce(left_join, by = c("hyperpar", "covar")) %>% 
+  kable(format = "latex",
+        col.names = c("Hyperparameter", "Covariate", 
+                      rep(c("Mean", "SD", "95% CI"),3)),
+        booktabs = T,
+        label = "svcpars",
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of hyperparameters of spatial varying coefficients of Model 3.") %>%
+  add_header_above(.,c(" " = 2, "Out of school" = 3, "Child labour" = 3,
+                       "Hazardous work" = 3)) %>% 
+  collapse_rows(columns = 1, valign = "top") %>%
+  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  save_kable("output/tables/paper/svcpars.tex")

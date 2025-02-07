@@ -58,7 +58,7 @@ school_pop_r$num_schools_within_2km[is.na(school_pop_r$school_pop)] <- NA
 
 school_pop_r$schools_per_pop <- school_pop_r$num_schools_within_2km / school_pop_r$school_pop
 
-writeRaster(school_pop_r, "output/data/schools_within_2km_1km_raster.tif")
+writeRaster(school_pop_r, "output/data/schools_within_2km_1km_raster.tif", overwrite = T)
 
 school_pop_r <- rast("output/data/schools_within_2km_1km_raster.tif")
 
