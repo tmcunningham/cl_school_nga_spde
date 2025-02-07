@@ -79,7 +79,8 @@ mics6_children_sf <- mics6_sf %>%
 # Sf object with aggregated cluster level CL and school attendance
 # Transform CRS to be flat - need to get distance measure in e.g. metres
 agg_sf <- mics6_children_sf %>% 
-  group_by(clust = as.integer(HH1)) %>% 
+  group_by(clust = as.integer(HH1),
+           urb = as_factor(HH6)) %>% 
   summarise(total = n(),
             cl = sum(total_cl),
             haz_work = sum(haz_work),
@@ -87,24 +88,37 @@ agg_sf <- mics6_children_sf %>%
             lowest_wq = sum(as_factor(windex5) == "Poorest")) %>% 
   st_transform(crs = epsg32632km)
 
+
+agg_sf_urban <- agg_sf %>%
+  filter(urb == "URBAN") %>% 
+  st_buffer(2)
+
+agg_sf_rural <- agg_sf %>%
+  filter(urb == "RURAL") %>% 
+  st_buffer(5)
+
+agg_sf_buffer <- bind_rows(agg_sf_urban, agg_sf_rural)
+
+
 # Covariates --------------------------------------------------------------
 
+spat_covars_r <- rast("output/data/spatial_covariate_1km_raster.tif") %>% 
+  project(epsg32632km) %>% 
+  scale()
 
-spat_covars_r <- rast("output/data/spatial_covariate_1km_raster.tif")
+# Take average of covariates over displaced buffer radius
+buffer_mean_covars_df <- extract(spat_covars_r, 
+                                 agg_sf_buffer, 
+                                 fun = mean, bind = T, weights = T, na.rm = T) %>% 
+  as.data.frame() %>% 
+  select(clust, pop_dens, school_pop, num_schools_within_2km, schools_per_pop, cropland_prop)
 
-spat_covars_r$log_pop_dens <- log(spat_covars_r$pop_dens)
+# Join covar averages
+covar_sf <- left_join(agg_sf, buffer_mean_covars_df, by = "clust")
 
-spat_covars_r$log_schools_per_pop <- log(spat_covars_r$schools_per_pop + 1)
-
-# Scale values and project to CRS
-spat_covars_r <- scale(spat_covars_r) %>% 
-  project(epsg32632km)
 
 # Aggregated covariate raster for quicker computation
 #spat_covars_r <- aggregate(spat_covars_r, 5)
-
-# Bind covar raster with cluster sf
-covar_sf <- bind_cols(agg_sf, extract(spat_covars_r, agg_sf, ID = F))
 
 # Spatial DF for prediction
 pred_df <- as(raster::stack(spat_covars_r), "SpatialPointsDataFrame")
@@ -145,6 +159,34 @@ pc_prec <- list(prior = "pcprec", param = c(1, 0.1))
 
 
 # Specify all model components
+# cmp <- ~ -1 +
+#   lwq_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
+#   oos_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
+#   cl_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
+#   haz_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
+#   lwq_spat(geometry, model = spde_model) +
+#   oos_spec(geometry, model = spde_model) +
+#   cl_spec(geometry, model = spde_model) + 
+#   haz_spec(geometry, model = spde_model) +
+#   oos_log_pop_dens(log_pop_dens, model = "linear") +
+#   cl_log_pop_dens(log_pop_dens, model = "linear") +
+#   haz_log_pop_dens(log_pop_dens, model = "linear") +
+#   oos_schools(log_schools_per_pop, model = "linear") +
+#   cl_schools(log_schools_per_pop, model = "linear") +
+#   haz_schools(log_schools_per_pop, model = "linear") +
+#   oos_cropland(cropland_prop, model = "linear") +
+#   cl_cropland(cropland_prop, model = "linear") +
+#   haz_cropland(cropland_prop, model = "linear") +
+#   oos_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
+#   cl_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
+#   haz_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
+#   oos_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+#   cl_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+#   haz_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+#   oos_svc_cropland(geometry, weights = cropland_prop, model = spde_model) +
+#   cl_svc_cropland(geometry, weights = cropland_prop, model = spde_model) +
+#   haz_svc_cropland(geometry, weights = cropland_prop, model = spde_model)
+
 cmp <- ~ -1 +
   lwq_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
   oos_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
@@ -154,21 +196,21 @@ cmp <- ~ -1 +
   oos_spec(geometry, model = spde_model) +
   cl_spec(geometry, model = spde_model) + 
   haz_spec(geometry, model = spde_model) +
-  oos_log_pop_dens(log_pop_dens, model = "linear") +
-  cl_log_pop_dens(log_pop_dens, model = "linear") +
-  haz_log_pop_dens(log_pop_dens, model = "linear") +
-  oos_schools(log_schools_per_pop, model = "linear") +
-  cl_schools(log_schools_per_pop, model = "linear") +
-  haz_schools(log_schools_per_pop, model = "linear") +
+  oos_pop_dens(pop_dens, model = "linear") +
+  cl_pop_dens(pop_dens, model = "linear") +
+  haz_pop_dens(pop_dens, model = "linear") +
+  oos_schools(schools_per_pop, model = "linear") +
+  cl_schools(schools_per_pop, model = "linear") +
+  haz_schools(schools_per_pop, model = "linear") +
   oos_cropland(cropland_prop, model = "linear") +
   cl_cropland(cropland_prop, model = "linear") +
   haz_cropland(cropland_prop, model = "linear") +
-  oos_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
-  cl_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
-  haz_svc_log_pop_dens(geometry, weights = log_pop_dens, model = spde_model) +
-  oos_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
-  cl_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
-  haz_svc_schools(geometry, weights = log_schools_per_pop, model = spde_model) +
+  oos_svc_pop_dens(geometry, weights = pop_dens, model = spde_model) +
+  cl_svc_pop_dens(geometry, weights = pop_dens, model = spde_model) +
+  haz_svc_pop_dens(geometry, weights = pop_dens, model = spde_model) +
+  oos_svc_schools(geometry, weights = schools_per_pop, model = spde_model) +
+  cl_svc_schools(geometry, weights = schools_per_pop, model = spde_model) +
+  haz_svc_schools(geometry, weights = schools_per_pop, model = spde_model) +
   oos_svc_cropland(geometry, weights = cropland_prop, model = spde_model) +
   cl_svc_cropland(geometry, weights = cropland_prop, model = spde_model) +
   haz_svc_cropland(geometry, weights = cropland_prop, model = spde_model)
@@ -210,17 +252,17 @@ spat_lik_haz <- like(family = "binomial",
 # Fit model
 spat_clust_fit <- bru(cmp, spat_lik_lwq, spat_lik_oos, spat_lik_cl, spat_lik_haz,
                 options = list(
-                  control.compute = list(waic = TRUE, cpo = FALSE),
+                  control.compute = list(waic = TRUE, cpo = TRUE, dic = TRUE, mlik = TRUE),
                   control.inla = list(
                     int.strategy = "eb"
                   ),
                   verbose = TRUE,
-                  bru_verbose = 1
+                  bru_verbose = 1#, bru_initial = spat_cpo
                 )
 )
 
 # Save fit
-saveRDS(spat_clust_fit, file = "output/models/clust_lwq_spat_fit.rds")
+saveRDS(spat_clust_fit, file = "output/models/final_models/spat_fit.rds")
 
 
 # Predict empty model
@@ -244,15 +286,15 @@ spat_clust_pred <- predict(spat_clust_fit, pred_df,
                      ))
 
 # Save prediction
-saveRDS(spat_clust_pred, file = "output/models/clust_lwq_spat_pred.rds")
+saveRDS(spat_clust_pred, file = "output/models/final_models/spat_pred.rds")
 
 # Model with covars -------------------------------------------------------
 
 # Set formulae
 covar_fmla.lwq <- lowest_wq ~ lwq_clust + lwq_spat
-covar_fmla.oos <- out_of_school ~ oos_clust + lwq_spat + oos_spec + oos_log_pop_dens + oos_schools + oos_cropland
-covar_fmla.cl <- cl ~ cl_clust + lwq_spat + cl_spec + cl_log_pop_dens + cl_schools + cl_cropland
-covar_fmla.haz <- haz_work ~ haz_clust + lwq_spat + haz_spec + haz_log_pop_dens + haz_schools + haz_cropland
+covar_fmla.oos <- out_of_school ~ oos_clust + lwq_spat + oos_spec + oos_pop_dens + oos_schools + oos_cropland
+covar_fmla.cl <- cl ~ cl_clust + lwq_spat + cl_spec + cl_pop_dens + cl_schools + cl_cropland
+covar_fmla.haz <- haz_work ~ haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland
 
 # Create likelihoods
 covar_lik_lwq <- like(family = "binomial",
@@ -282,29 +324,29 @@ covar_lik_haz <- like(family = "binomial",
 # Fit model with covariates
 covar_clust_fit <- bru(cmp, covar_lik_lwq, covar_lik_oos, covar_lik_cl, covar_lik_haz,
                  options = list(
-                   control.compute = list(waic = TRUE, cpo = FALSE),
+                   control.compute = list(waic = TRUE, cpo = TRUE, dic = TRUE, mlik = TRUE),
                    control.inla = list(
                      int.strategy = "eb"
                    ),
                    verbose = TRUE,
-                   bru_verbose = 1
+                   bru_verbose = 1#, bru_init = covar_clust_fit1
                  )
 )
 
 # Save model
-saveRDS(covar_clust_fit, file = "output/models/clust_lwq_covar_fit.rds")
+saveRDS(covar_clust_fit, file = "output/models/final_models/covar_fit.rds")
 
 # Predict covar model
 covar_clust_pred <- predict(covar_clust_fit, pred_df, 
                       ~list(
                         logit_lwq = lwq_clust + lwq_spat,
-                        logit_oos = oos_clust + lwq_spat + oos_spec + oos_log_pop_dens + oos_schools,
-                        logit_cl = cl_clust + lwq_spat + cl_spec + cl_log_pop_dens + cl_schools + cl_cropland,
-                        logit_haz = haz_clust + lwq_spat + haz_spec + haz_log_pop_dens + haz_schools + haz_cropland,
+                        logit_oos = oos_clust + lwq_spat + oos_spec + oos_pop_dens + oos_schools,
+                        logit_cl = cl_clust + lwq_spat + cl_spec + cl_pop_dens + cl_schools + cl_cropland,
+                        logit_haz = haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland,
                         pred_lwq = exp(lwq_clust + lwq_spat)/(1+exp(lwq_clust + lwq_spat)),
-                        pred_oos = exp(oos_clust + lwq_spat + oos_spec + oos_log_pop_dens + oos_schools + oos_cropland)/(1+exp(oos_clust + lwq_spat + oos_spec + oos_log_pop_dens + oos_schools + oos_cropland)),
-                        pred_cl = exp(cl_clust + lwq_spat + cl_spec + cl_log_pop_dens + cl_schools + cl_cropland) / (1+exp(cl_clust + lwq_spat + cl_spec + cl_log_pop_dens + cl_schools + cl_cropland)),
-                        pred_haz = exp(haz_clust + lwq_spat + haz_spec + haz_log_pop_dens + haz_schools + haz_cropland) / (1+exp(haz_clust + lwq_spat + haz_spec + haz_log_pop_dens + haz_schools + haz_cropland)),
+                        pred_oos = exp(oos_clust + lwq_spat + oos_spec + oos_pop_dens + oos_schools + oos_cropland)/(1+exp(oos_clust + lwq_spat + oos_spec + oos_pop_dens + oos_schools + oos_cropland)),
+                        pred_cl = exp(cl_clust + lwq_spat + cl_spec + cl_pop_dens + cl_schools + cl_cropland) / (1+exp(cl_clust + lwq_spat + cl_spec + cl_pop_dens + cl_schools + cl_cropland)),
+                        pred_haz = exp(haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland) / (1+exp(haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland)),
                         lwq_spat = lwq_spat,
                         oos_spat = lwq_spat + oos_spec,
                         cl_spat = lwq_spat + cl_spec,
@@ -316,16 +358,16 @@ covar_clust_pred <- predict(covar_clust_fit, pred_df,
                       num.threads = "4:1")
 
 # Save prediction
-saveRDS(covar_clust_pred, "output/models/clust_lwq_covar_pred.rds")
+saveRDS(covar_clust_pred, "output/models/final_models/covar_pred.rds")
 
 
 # SVC covar model ---------------------------------------------------------
 
 # Formulas and likelihoods
 svc_fmla.lwq <- lowest_wq ~ lwq_clust + lwq_spat
-svc_fmla.oos <- out_of_school ~ oos_clust + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland
-svc_fmla.cl <- cl ~ cl_clust + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland
-svc_fmla.haz <- haz_work ~ haz_clust + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland
+svc_fmla.oos <- out_of_school ~ oos_clust + lwq_spat + oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland
+svc_fmla.cl <- cl ~ cl_clust + lwq_spat + cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland
+svc_fmla.haz <- haz_work ~ haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland
 
 svc_lik_lwq <- like(family = "binomial",
                     formula = svc_fmla.lwq,
@@ -354,29 +396,29 @@ svc_lik_haz <- like(family = "binomial",
 # Fit SVC model
 svc_clust_fit <- bru(cmp, svc_lik_lwq, svc_lik_oos, svc_lik_cl, svc_lik_haz,
                options = list(
-                 control.compute = list(waic = TRUE, cpo = FALSE),
+                 control.compute = list(waic = TRUE, cpo = TRUE, dic = TRUE, mlik = TRUE),
                  control.inla = list(
                    int.strategy = "eb"
                  ),
                  verbose = TRUE,
-                 bru_verbose = 1
+                 bru_verbose = 1#, bru_int = svc_clust_fit
                ))
 
-saveRDS(svc_clust_fit, file = "output/models/clust_lwq_svc_fit.rds")
+saveRDS(svc_clust_fit, file = "output/models/final_models/svc_fit.rds")
 
 
 # Predict on raster
 svc_clust_pred <- predict(svc_clust_fit, pred_df, 
                     ~list(
                       logit_lwq = lwq_clust + lwq_spat,
-                      logit_oos = oos_clust + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland,
-                      logit_cl = cl_clust + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland,
-                      logit_haz = haz_clust + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland,
+                      logit_oos = oos_clust + lwq_spat + oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland,
+                      logit_cl = cl_clust + lwq_spat + cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland,
+                      logit_haz = haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland,
                       
                       pred_lwq = exp(lwq_clust + lwq_spat)/(1+exp(lwq_clust + lwq_spat)),
-                      pred_oos = exp(oos_clust + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland)/(1+exp(oos_clust + lwq_spat + oos_spec + oos_svc_log_pop_dens + oos_svc_schools + oos_svc_cropland)),
-                      pred_cl = exp(cl_clust + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland) / (1+exp(cl_clust + lwq_spat + cl_spec + cl_svc_log_pop_dens + cl_svc_schools + cl_svc_cropland)),
-                      pred_haz = exp(haz_clust + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland) / (1+exp(haz_clust + lwq_spat + haz_spec + haz_svc_log_pop_dens + haz_svc_schools + haz_svc_cropland)),
+                      pred_oos = exp(oos_clust + lwq_spat + oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland)/(1+exp(oos_clust + lwq_spat + oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland)),
+                      pred_cl = exp(cl_clust + lwq_spat + cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland) / (1+exp(cl_clust + lwq_spat + cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland)),
+                      pred_haz = exp(haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland) / (1+exp(haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland)),
                       
                       lwq_spat = lwq_spat,
                       oos_spat = lwq_spat + oos_spec,
@@ -390,7 +432,7 @@ svc_clust_pred <- predict(svc_clust_fit, pred_df,
                     num.threads = "4:1")
 
 # Save prediction
-saveRDS(svc_clust_pred, "output/models/clust_lwq_svc_pred.rds")
+saveRDS(svc_clust_pred, "output/models/final_models/svc_pred.rds")
 
 # Predict SVC coeffs at a 5km grid resolution
 svc_pred_df <- fm_pixels(mesh, mask = nga_boundary,
@@ -398,20 +440,20 @@ svc_pred_df <- fm_pixels(mesh, mask = nga_boundary,
 
 
 svc_clust_coef_pred <- predict(svc_clust_fit, svc_pred_df,
-                         ~list(oos_svc_log_pop_dens = oos_svc_log_pop_dens_eval(geometry),
+                         ~list(oos_svc_pop_dens = oos_svc_pop_dens_eval(geometry),
                                oos_svc_schools = oos_svc_schools_eval(geometry),
                                oos_svc_cropland = oos_svc_cropland_eval(geometry),
                                
-                               cl_svc_log_pop_dens = cl_svc_log_pop_dens_eval(geometry),
+                               cl_svc_pop_dens = cl_svc_pop_dens_eval(geometry),
                                cl_svc_schools = cl_svc_schools_eval(geometry),
                                cl_svc_cropland = cl_svc_cropland_eval(geometry),
                                
-                               haz_svc_log_pop_dens = haz_svc_log_pop_dens_eval(geometry),
+                               haz_svc_pop_dens = haz_svc_pop_dens_eval(geometry),
                                haz_svc_schools = haz_svc_schools_eval(geometry),
                                haz_svc_cropland = haz_svc_cropland_eval(geometry))) 
 
 # Save prediction
-saveRDS(svc_clust_coef_pred, "output/models/clust_lwq_svc_coef_pred.rds")
+saveRDS(svc_clust_coef_pred, "output/models/final_models/svc_coef_pred.rds")
 
 
 
