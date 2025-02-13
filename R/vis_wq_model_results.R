@@ -215,15 +215,32 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
 }
 
-
-spec_eff_df <- data.frame(eff = c("oos_spec", "cl_spec", "haz_spec"),
-                          lab = c("OOS\nspecific spatial\neffect", 
-                                  "CL\nspecific spatial\neffect", 
-                                  "hazardous\nwork specific\nspatial effect"))
+plot_spat_pred_mean <- function(pred, effect, fill_label) {
+  
+  pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  
+  p <- ggplot() +
+    geom_stars(data = pred_stars, aes(fill = mean)) +
+    geom_sf(data = nga_gpz, fill = NA) +
+    scale_fill_viridis_c(option = "magma", na.value = "transparent") +
+    labs(fill = paste("Mean", fill_label)) +
+    coord_sf() +
+    theme_bw() +
+    theme(axis.title = element_blank(),
+          legend.key.size = unit(0.7, "lines"),
+          legend.text = element_text(size = 7),
+          legend.title = element_text(size = 8))
+  # rect = element_blank(),
+  # axis.text = element_blank(),
+  # axis.ticks = element_blank(),
+  # panel.grid = element_blank())
+  
+  return(p)
+}
 
 
 # Plot mean and SD spec effect for all models
-save_mean_sd_plot <- function(pred, effs, labs, filename, 
+save_mean_sd_spec_plot <- function(pred, effs, labs, filename, 
                               folder = "output/plots/paper/",
                               heightcm = 20, widthcm = 20){
   
@@ -250,43 +267,59 @@ spec_labs <- c("OOS\nspecific spatial\neffect",
                "CL\nspecific spatial\neffect", 
                "hazardous\nwork specific\nspatial effect")
 
-save_mean_sd_plot(spat_clust_pred, effs = spec_effs,
-                  labs = spec_labs,
-                  "spat_model_spec_effs.png")
+save_mean_sd_spec_plot(spat_clust_pred, effs = spec_effs,
+                       labs = spec_labs,
+                       "spat_model_spec_effs.png")
 
-save_mean_sd_plot(covar_clust_pred, effs = spec_effs,
-                  labs = spec_labs,
-                  "covar_model_spec_effs.png")
+save_mean_sd_spec_plot(covar_clust_pred, effs = spec_effs,
+                       labs = spec_labs,
+                       "covar_model_spec_effs.png")
 
-save_mean_sd_plot(svc_clust_pred, effs = spec_effs,
-                  labs = spec_labs,
-                  "svc_model_spec_effs.png")
+save_mean_sd_spec_plot(svc_clust_pred, effs = spec_effs,
+                       labs = spec_labs,
+                       "svc_model_spec_effs.png")
 
-
-
-
-plot_spat_pred_mean <- function(pred, effect, fill_label) {
+save_mean_sd_pred_plot <- function(pred, effs, labs, filename, 
+                                   folder = "output/plots/paper/",
+                                   heightcm = 20, widthcm = 20){
   
-  pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  plots <- list()
+  for(j in 1:length(effs)) {
+    eff <- effs[j]
+    lab <- labs[j]
+    p1 <- plot_spat_pred_mean(pred, eff, lab)
+    p2 <- plot_spat_eff_sd(pred, eff, lab)
+    plots[[length(plots) + 1]] <- p1
+    plots[[length(plots) + 1]] <- p2
+  }
+  pw <- wrap_plots(plots, ncol = 2)
   
-  p <- ggplot() +
-    geom_stars(data = pred_stars, aes(fill = mean)) +
-    geom_sf(data = nga_gpz, fill = NA) +
-    scale_fill_viridis_c(option = "magma", na.value = "transparent") +
-    labs(fill = paste("Mean", fill_label)) +
-    coord_sf() +
-    theme_bw() +
-    theme(axis.title = element_blank(),
-          legend.key.size = unit(0.7, "lines"),
-          legend.text = element_text(size = 7),
-          legend.title = element_text(size = 8))
-  # rect = element_blank(),
-  # axis.text = element_blank(),
-  # axis.ticks = element_blank(),
-  # panel.grid = element_blank())
-  
-  return(p)
+  ggsave(paste0(folder, filename),
+         pw,
+         height = heightcm,
+         width = widthcm,
+         units = "cm")
 }
+
+pred_effs <- c("pred_oos", "pred_cl", "pred_haz")
+pred_labs <- c("predicted\nOOS risk", 
+               "predicted\nCL risk", 
+               "predicted\nhaz. work\nrisk")
+
+save_mean_sd_pred_plot(spat_clust_pred, effs = pred_effs,
+                       labs = pred_labs,
+                       "spat_model_pred.png")
+
+save_mean_sd_pred_plot(covar_clust_pred, effs = pred_effs,
+                       labs = pred_labs,
+                       "covar_model_pred.png")
+
+save_mean_sd_pred_plot(svc_clust_pred, effs = pred_effs,
+                       labs = pred_labs,
+                       "svc_model_pred.png")
+
+
+
 
 
 pred_df <- data.frame(eff = c("pred_oos", "pred_cl", "pred_haz"),
@@ -732,3 +765,26 @@ lapply(list("oos_svc", "cl_svc", "haz_svc"),
   collapse_rows(columns = 1, valign = "top") %>%
   kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
   save_kable("output/tables/paper/svcpars.tex")
+
+
+# Visualise distributions of covariate fixed coefs
+
+ggplot() +
+  geom_line(data = covar_clust_fit$marginals.fixed$oos_pop_dens, aes(x=x, y=y, color = "OOS")) +
+  geom_line(data = covar_clust_fit$marginals.fixed$cl_pop_dens, aes(x=x, y=y, color = "CL")) +
+  geom_line(data = covar_clust_fit$marginals.fixed$haz_pop_dens, aes(x=x, y=y, color = "Haz. work"))
+  
+
+ggplot() +
+  geom_line(data = covar_clust_fit$marginals.fixed$oos_schools, aes(x=x, y=y, color = "OOS")) +
+  geom_line(data = covar_clust_fit$marginals.fixed$cl_schools, aes(x=x, y=y, color = "CL")) +
+  geom_line(data = covar_clust_fit$marginals.fixed$haz_schools, aes(x=x, y=y, color = "Haz. work"))
+
+ggplot() +
+  geom_line(data = covar_clust_fit$marginals.fixed$oos_cropland, aes(x=x, y=y, color = "OOS")) +
+  geom_line(data = covar_clust_fit$marginals.fixed$cl_cropland, aes(x=x, y=y, color = "CL")) +
+  geom_line(data = covar_clust_fit$marginals.fixed$haz_cropland, aes(x=x, y=y, color = "Haz. work"))
+
+
+
+
