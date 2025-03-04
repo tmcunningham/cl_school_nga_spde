@@ -408,7 +408,7 @@ covar_clust_fit$summary.fixed %>%
                       rep(c("Mean", "SD", "95% CI"),3)),
         booktabs = T,
         label = "covars",
-        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of geospatial covariates in the geospatial model.") %>%
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of geospatial covariates in Model 2 (linear).") %>%
   add_header_above(.,c(" " = 1, "Out of school" = 3, "Child labour" = 3,
                        "Hazardous work" = 3)) %>%
   collapse_rows(columns = c(1), valign = "middle")%>%
@@ -521,7 +521,7 @@ get_svc_pars <- function(outcome) {
     select(hyperpar, covar, mean, sd, CI)
 }
 
-# Save sumary table for SVC hyperpars
+# Save summary table for SVC hyperpars
 lapply(list("oos_svc", "cl_svc", "haz_svc"),
        get_svc_pars) %>% 
   purrr::reduce(left_join, by = c("hyperpar", "covar")) %>% 
