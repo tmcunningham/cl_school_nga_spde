@@ -9,6 +9,7 @@ library(tidyterra)
 library(kableExtra)
 library(stringr)
 library(patchwork)
+library(ggpattern)
 
 # Define CRS based on https://epsg.io/32632 but with units set to be km
 epsg32632km <- "+proj=utm +zone=33 +datum=WGS84 +units=km +no_defs +type=crs"
@@ -38,11 +39,16 @@ nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shap
   nngeo::st_remove_holes()
 
 # Read in zone boundaries
-nga_gpz <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries2.shp",
-                   crs = 4326) %>%
-  st_transform(epsg32632km) %>%
-  st_geometry()
+nga_gpz_all <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries2.shp",
+                       crs = 4326) %>%
+  st_transform(epsg32632km) 
 
+nga_gpz <- st_geometry(nga_gpz_all)
+
+# Area not surveyed by MICS
+not_surveyed_sf <- nga_gpz_all %>% 
+  filter(MICSGEO == "Not surveyed") %>% 
+  st_geometry()
 
 # Covariate distribution plots --------------------------------------------
 
@@ -126,6 +132,11 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+                    pattern_density = .03, 
+                    pattern_spacing = 0.027, 
+                    pattern_alpha = 0.3,
+                    fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
     labs(fill = paste("Mean", fill_label)) +
@@ -150,6 +161,11 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   ggplot() +
     geom_stars(data = pred_stars, aes(fill = sd)) +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+                    pattern_density = .03, 
+                    pattern_spacing = 0.027, 
+                    pattern_alpha = 0.3,
+                    fill = NA) +
     scale_fill_viridis_c(na.value = "transparent") +
     labs(fill = paste("SD", fill_label)) +
     coord_sf() +
@@ -172,6 +188,11 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+                    pattern_density = .03, 
+                    pattern_spacing = 0.027, 
+                    pattern_alpha = 0.3, 
+                    fill = NA) +
     scale_fill_viridis_c(option = "magma", na.value = "transparent") +
     labs(fill = paste("Mean", fill_label)) +
     coord_sf() +
@@ -290,6 +311,11 @@ plot_svc_mean <-  function(covar, pred) {
     geom_raster(data = pred[[covar]], aes(fill = mean, geometry = geometry), 
                 stat = "sf_coordinates") +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+                    pattern_density = .03, 
+                    pattern_spacing = 0.027, 
+                    pattern_alpha = 0.3,
+                    fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
     coord_sf() +
@@ -328,6 +354,11 @@ plot_svc_range95 <-  function(covar, pred) {
     geom_raster(data = covar_sf, aes(fill = range95, geometry = geometry), 
               stat = "sf_coordinates") +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+                    pattern_density = .03, 
+                    pattern_spacing = 0.027, 
+                    pattern_alpha = 0.3,
+                    fill = NA) +
     scale_fill_viridis_c() +
     coord_sf() +
     theme_bw() +
@@ -363,6 +394,11 @@ plot_svc_range95_tf <-  function(covar, pred) {
   ggplot() +
     gg(data = covar_sf, aes(fill = range95), geom = "tile", colour = NA) +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+                    pattern_density = .03, 
+                    pattern_spacing = 0.027, 
+                    pattern_alpha = 0.3,
+                    fill = NA) +
     coord_sf() +
     theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "95% CI\nrange") + 
