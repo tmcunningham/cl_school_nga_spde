@@ -483,21 +483,30 @@ rbind(none = getfit(spat_clust_fit),
   save_kable("output/tables/paper/sep_dic_waic.tex")
 
 # Visualise distributions of covariate fixed coefs
-ggplot() +
-  geom_line(data = covar_clust_fit$marginals.fixed$oos_pop_dens, aes(x=x, y=y, color = "OOS")) +
-  geom_line(data = covar_clust_fit$marginals.fixed$cl_pop_dens, aes(x=x, y=y, color = "CL")) +
-  geom_line(data = covar_clust_fit$marginals.fixed$haz_pop_dens, aes(x=x, y=y, color = "Haz. work"))
 
+plot_cov_dist <- function(covar, label, colors = c("#1f78b4", "#33a02c", "#ff7f00")) {
+  ggplot() +
+    geom_line(data = covar_clust_fit$marginals.fixed[[paste0("oos_", covar)]], aes(x=x, y=y, color = "OOS")) +
+    geom_line(data = covar_clust_fit$marginals.fixed[[paste0("cl_", covar)]], aes(x=x, y=y, color = "CL")) +
+    geom_line(data = covar_clust_fit$marginals.fixed[[paste0("haz_", covar)]], aes(x=x, y=y, color = "Haz. work")) +
+    theme_bw() +
+    scale_color_manual(values = colors, 
+                       breaks = as.factor(c("OOS", "CL", "Haz. work"))) +
+    geom_vline(xintercept = 0, linewidth = 1) +
+    labs(x = label,
+         y = "Prob. density",
+         colour = "Outcome")
+}
 
-ggplot() +
-  geom_line(data = covar_clust_fit$marginals.fixed$oos_schools, aes(x=x, y=y, color = "OOS")) +
-  geom_line(data = covar_clust_fit$marginals.fixed$cl_schools, aes(x=x, y=y, color = "CL")) +
-  geom_line(data = covar_clust_fit$marginals.fixed$haz_schools, aes(x=x, y=y, color = "Haz. work"))
+pop_dens_coef <- plot_cov_dist("pop_dens", "Pop. dens. coefficient estimate")
+ggsave("output/aag/pop_dens_coef_dist.png", plot = pop_dens_coef)
 
-ggplot() +
-  geom_line(data = covar_clust_fit$marginals.fixed$oos_cropland, aes(x=x, y=y, color = "OOS")) +
-  geom_line(data = covar_clust_fit$marginals.fixed$cl_cropland, aes(x=x, y=y, color = "CL")) +
-  geom_line(data = covar_clust_fit$marginals.fixed$haz_cropland, aes(x=x, y=y, color = "Haz. work"))
+school_coef <- plot_cov_dist("schools", "Schools per pop. coefficient estimate")
+ggsave("output/aag/school_coef_dist.png", plot = school_coef)
+
+cropland_coef <- plot_cov_dist("cropland", "Cropland coefficient estimate")
+ggsave("output/aag/cropland_coef_dist.png", plot = cropland_coef)
+
 
 
 # Hyperpar tables ---------------------------------------------------------
