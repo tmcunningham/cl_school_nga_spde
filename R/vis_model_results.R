@@ -304,7 +304,7 @@ plot_svc_mean <-  function(covar, pred) {
                            substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
   
   var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
-                       grepl("schools", covar) ~ "Var: School avail.",
+                       grepl("schools", covar) ~ "Var: Schools per pop.",
                        grepl("cropland", covar) ~ "Var: Cropland")
   
   ggplot() +
@@ -344,7 +344,7 @@ plot_svc_range95 <-  function(covar, pred) {
                            substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
   
   var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
-                       grepl("schools", covar) ~ "Var: School avail.",
+                       grepl("schools", covar) ~ "Var: School per pop.",
                        grepl("cropland", covar) ~ "Var: Cropland")
   
   covar_sf <- pred[[covar]] %>% 
@@ -385,7 +385,7 @@ plot_svc_range95_tf <-  function(covar, pred) {
                            substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
   
   var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
-                       grepl("schools", covar) ~ "Var: School avail.",
+                       grepl("schools", covar) ~ "Var: School per pop.",
                        grepl("cropland", covar) ~ "Var: Cropland")
   
   covar_sf <- pred[[covar]] %>% 
@@ -507,6 +507,11 @@ ggsave("output/aag/school_coef_dist.png", plot = school_coef)
 cropland_coef <- plot_cov_dist("cropland", "Cropland coefficient estimate")
 ggsave("output/aag/cropland_coef_dist.png", plot = cropland_coef)
 
+
+wrap_plots(list(pop_dens_coef,school_coef,cropland_coef), ncol = 3,
+           guides = "collect", axes = "collect") %>% 
+  ggsave("output/aag/all_coef_dist.png", plot = .,
+         height = 13, width = 30, units = "cm")
 
 
 # Hyperpar tables ---------------------------------------------------------
