@@ -132,13 +132,16 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
     geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
                     fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
     labs(fill = paste("Mean", fill_label)) +
     coord_sf() +
     theme_bw() +
@@ -161,12 +164,15 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   ggplot() +
     geom_stars(data = pred_stars, aes(fill = sd)) +
     geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
                     fill = NA) +
     scale_fill_viridis_c(na.value = "transparent") +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
     labs(fill = paste("SD", fill_label)) +
     coord_sf() +
     theme_bw() +
@@ -188,12 +194,16 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
     geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+    geom_sf_pattern(data = not_surveyed_sf, 
+                    aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3, 
                     fill = NA) +
     scale_fill_viridis_c(option = "magma", na.value = "transparent") +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
     labs(fill = paste("Mean", fill_label)) +
     coord_sf() +
     theme_bw() +
@@ -212,7 +222,8 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
 # Save mean and SD spec effect plots for all models
 save_mean_sd_spec_plot <- function(pred, effs, labs, filename, 
                               folder = "output/plots/paper/",
-                              heightcm = 18, widthcm = 20){
+                              heightcm = 18, widthcm = 20,
+                              dpi = 800){
   
   plots <- list()
   for(j in 1:length(effs)) {
@@ -229,7 +240,8 @@ save_mean_sd_spec_plot <- function(pred, effs, labs, filename,
          pw,
          height = heightcm,
          width = widthcm,
-         units = "cm")
+         units = "cm",
+         dpi = dpi)
 }
 
 spec_effs <- c("oos_spec", "cl_spec", "haz_spec")
@@ -239,7 +251,8 @@ spec_labs <- c("OOS\nspecific spatial\neffect",
 
 save_mean_sd_spec_plot(spat_clust_pred, effs = spec_effs,
                        labs = spec_labs,
-                       "spat_model_spec_effs.png")
+                       "spat_model_spec_effs.png",
+                       dpi = 800)
 
 save_mean_sd_spec_plot(covar_clust_pred, effs = spec_effs,
                        labs = spec_labs,
@@ -252,7 +265,8 @@ save_mean_sd_spec_plot(svc_clust_pred, effs = spec_effs,
 # Save mean and SD prediction plots for all models
 save_mean_sd_pred_plot <- function(pred, effs, labs, filename, 
                                    folder = "output/plots/paper/",
-                                   heightcm = 18, widthcm = 20){
+                                   heightcm = 18, widthcm = 20,
+                                   dpi = 800){
   
   plots <- list()
   for(j in 1:length(effs)) {
@@ -269,7 +283,8 @@ save_mean_sd_pred_plot <- function(pred, effs, labs, filename,
          pw,
          height = heightcm,
          width = widthcm,
-         units = "cm")
+         units = "cm",
+         dpi = dpi)
 }
 
 pred_effs <- c("pred_oos", "pred_cl", "pred_haz")
@@ -279,7 +294,8 @@ pred_labs <- c("predicted\nOOS risk",
 
 save_mean_sd_pred_plot(spat_clust_pred, effs = pred_effs,
                        labs = pred_labs,
-                       "spat_model_pred.png")
+                       "spat_model_pred.png",
+                       dpi = 800)
 
 save_mean_sd_pred_plot(covar_clust_pred, effs = pred_effs,
                        labs = pred_labs,
@@ -289,10 +305,6 @@ save_mean_sd_pred_plot(svc_clust_pred, effs = pred_effs,
                        labs = pred_labs,
                        "sup_mat/svc_model_pred.png")
 
-pred_df <- data.frame(eff = c("pred_oos", "pred_cl", "pred_haz"),
-                          lab = c("predicted\nOOS risk", 
-                                  "predicted\nCL risk", 
-                                  "predicted\nhaz. work\nrisk"))
 
 # SVC coefficient plots ---------------------------------------------------
 
@@ -311,13 +323,16 @@ plot_svc_mean <-  function(covar, pred) {
     geom_raster(data = pred[[covar]], aes(fill = mean, geometry = geometry), 
                 stat = "sf_coordinates") +
     geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
                     fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
     coord_sf() +
     theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "Mean") + 
@@ -354,12 +369,15 @@ plot_svc_range95 <-  function(covar, pred) {
     geom_raster(data = covar_sf, aes(fill = range95, geometry = geometry), 
               stat = "sf_coordinates") +
     geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
                     fill = NA) +
     scale_fill_viridis_c() +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
     coord_sf() +
     theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "95% CI\nrange") + 
@@ -372,7 +390,7 @@ plot_svc_range95 <-  function(covar, pred) {
 svc_range95_plots <- lapply(names(svc_clust_coef_pred),
                             plot_svc_range95, svc_clust_coef_pred)
 
-svc_range95_pw <- wrap_plots(svc_range95_plots, nrow = 3, axis_titles = "collect")
+svc_range95_pw <- wrap_plots(svc_range95_plots, nrow = 3, axes = "collect")
 
 ggsave("output/plots/paper/svc_coefs_range95.png",
        svc_range95_pw,
@@ -394,12 +412,15 @@ plot_svc_range95_tf <-  function(covar, pred) {
   ggplot() +
     gg(data = covar_sf, aes(fill = range95), geom = "tile", colour = NA) +
     geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_pattern(data = not_surveyed_sf, pattern = "crosshatch", 
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
                     fill = NA) +
     coord_sf() +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
     theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "95% CI\nrange") + 
     theme(
@@ -508,10 +529,10 @@ cropland_coef <- plot_cov_dist("cropland", "Cropland coefficient estimate")
 ggsave("output/aag/cropland_coef_dist.png", plot = cropland_coef)
 
 
-wrap_plots(list(pop_dens_coef,school_coef,cropland_coef), ncol = 3,
+wrap_plots(list(pop_dens_coef,school_coef,cropland_coef), nrow = 3,
            guides = "collect", axes = "collect") %>% 
   ggsave("output/aag/all_coef_dist.png", plot = .,
-         height = 13, width = 30, units = "cm")
+         height = 17, width = 10, units = "cm")
 
 
 # Hyperpar tables ---------------------------------------------------------
