@@ -136,6 +136,22 @@ mesh <- inla.mesh.2d(loc = coords,
                      max.n = c(48000, 16000),
                      crs = epsg32632km)
 
+plot(mesh)
+
+ggplot() +
+  geom_fm(data = mesh)+
+  theme_minimal() +
+  theme(axis.title = element_blank(),
+        legend.key.height = unit(0.7, "lines"),
+        legend.key.width = unit(.75, "cm"),
+        legend.text = element_text(size = 6),
+        legend.title = element_text(size = 8),
+        legend.position = "bottom",
+        panel.grid = element_blank(), 
+        axis.text = element_blank())
+
+ggsave("output/gisruk/mesh.png", dpi = 800)
+
 # Coarser mesh for quicker computation
 # mesh <- inla.mesh.2d(loc = coords,
 #                      boundary = nga_boundary,
