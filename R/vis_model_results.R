@@ -41,9 +41,19 @@ nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shap
 # Read in zone boundaries
 nga_gpz_all <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries2.shp",
                        crs = 4326) %>%
-  st_transform(epsg32632km) 
+  st_transform(epsg32632km)
 
-nga_gpz <- st_geometry(nga_gpz_all)
+
+nga_gpz_all$lbl <- str_extract_all(nga_gpz_all$GEONAME, "(?<=^|\\s).", 
+                                   simplify = FALSE) |>
+  sapply(function(chars) paste(chars, collapse = ""))
+
+
+nga_gpz <- nga_gpz_all %>% 
+  mutate(lbl = ifelse(GEONAME == "Not surveyed", NA, lbl),
+         nudge_y = ifelse(lbl == "NC", -60, ifelse(lbl == "NW", 50, 0))) %>% 
+  select(lbl, nudge_y)
+
 
 # Area not surveyed by MICS
 not_surveyed_sf <- nga_gpz_all %>% 
@@ -67,6 +77,7 @@ pop_dens_p <- ggplot() +
   coord_sf() +
   theme_bw() +
   theme(axis.title = element_blank(),
+        axis.text = element_text(size = 6),
         legend.key.height = unit(0.7, "lines"),
         legend.key.width = unit(.75, "cm"),
         legend.text = element_text(size = 6),
@@ -86,6 +97,7 @@ schools_p <- ggplot() +
   coord_sf() +
   theme_bw() +
   theme(axis.title = element_blank(),
+        axis.text = element_text(size = 6),
         legend.key.height = unit(0.7, "lines"),
         legend.key.width = unit(.75, "cm"),
         legend.text = element_text(size = 6),
@@ -106,6 +118,7 @@ cropland_p <- ggplot() +
   coord_sf() +
   theme_bw() +
   theme(axis.title = element_blank(),
+        axis.text = element_text(size = 6),
         legend.key.width = unit(.75, "cm"),
         legend.key.height = unit(0.7, "lines"),
         legend.text = element_text(size = 6),
@@ -124,7 +137,7 @@ ggsave("output/plots/paper/covars.png",
 
 # Spatial effects and prediction plots ------------------------------------
 
-# Fucntions to plot spatial effects
+# Functions to plot spatial effects
 plot_spat_eff_mean <- function(pred, effect, fill_label) {
   
   pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
@@ -132,6 +145,7 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
@@ -146,6 +160,7 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
     coord_sf() +
     theme_bw() +
     theme(axis.title = element_blank(),
+          axis.text = element_text(size = 7),
           legend.key.size = unit(0.7, "lines"),
           legend.text = element_text(size = 7),
           legend.title = element_text(size = 8))
@@ -163,20 +178,27 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
   ggplot() +
     geom_stars(data = pred_stars, aes(fill = sd)) +
-    geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf(data = nga_gpz, fill = NA, colour = "white") +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
-                    fill = NA) +
+                    fill = NA,
+                    pattern_colour = "white",
+                    colour = "white")+
     scale_fill_viridis_c(na.value = "transparent") +
-    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    scale_pattern_identity(guide = "legend", name = "", 
+                           breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(order = 2)) +
+           pattern = guide_legend(override.aes = list(colour = 'grey30',
+                                                      pattern_colour = "grey30"),
+                                  order = 2)) +
     labs(fill = paste("SD", fill_label)) +
     coord_sf() +
     theme_bw() +
     theme(axis.title = element_blank(),
+          axis.text = element_text(size = 7),
           legend.key.size = unit(0.7, "lines"),
           legend.text = element_text(size = 7),
           legend.title = element_text(size = 8))
@@ -193,21 +215,28 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
   
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
-    geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf(data = nga_gpz, fill = NA, colour = "white") +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, 
                     aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3, 
-                    fill = NA) +
+                    fill = NA,
+                    pattern_colour = "white",
+                    colour = "white") +
     scale_fill_viridis_c(option = "magma", na.value = "transparent") +
-    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    scale_pattern_identity(guide = "legend", name = "", 
+                           breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(order = 2)) +
+           pattern = guide_legend(override.aes = list(colour = 'grey30',
+                                                      pattern_colour = "grey30"),
+                                  order = 2)) +
     labs(fill = paste("Mean", fill_label)) +
     coord_sf() +
     theme_bw() +
     theme(axis.title = element_blank(),
+          axis.text = element_text(size = 7),
           legend.key.size = unit(0.7, "lines"),
           legend.text = element_text(size = 7),
           legend.title = element_text(size = 8))
@@ -247,7 +276,7 @@ save_mean_sd_spec_plot <- function(pred, effs, labs, filename,
 spec_effs <- c("oos_spec", "cl_spec", "haz_spec")
 spec_labs <- c("OOS\nspecific spatial\neffect", 
                "CL\nspecific spatial\neffect", 
-               "hazardous\nwork specific\nspatial effect")
+               "HW\nspecific\nspatial effect")
 
 save_mean_sd_spec_plot(spat_clust_pred, effs = spec_effs,
                        labs = spec_labs,
@@ -290,7 +319,7 @@ save_mean_sd_pred_plot <- function(pred, effs, labs, filename,
 pred_effs <- c("pred_oos", "pred_cl", "pred_haz")
 pred_labs <- c("predicted\nOOS risk", 
                "predicted\nCL risk", 
-               "predicted\nhaz. work\nrisk")
+               "predicted\nHW risk")
 
 save_mean_sd_pred_plot(spat_clust_pred, effs = pred_effs,
                        labs = pred_labs,
@@ -313,7 +342,7 @@ save_mean_sd_pred_plot(svc_clust_pred, effs = pred_effs,
 plot_svc_mean <-  function(covar, pred) {
   outcome_lab <- case_when(substr(covar,1,3) == "oos" ~ "Outcome: OOS",
                            substr(covar,1,2) == "cl" ~ "Outcome: CL",
-                           substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
+                           substr(covar,1,3) == "haz" ~ "Outcome: HW")
   
   var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
                        grepl("schools", covar) ~ "Var: Schools per pop.",
@@ -337,6 +366,7 @@ plot_svc_mean <-  function(covar, pred) {
     theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "Mean") + 
     theme(
+          axis.text = element_text(size = 7),
           legend.key.size = unit(0.7, "lines"),
           legend.text = element_text(size = 7),
           legend.title = element_text(size = 8))
@@ -356,7 +386,7 @@ ggsave("output/plots/paper/svc_coefs_mean.png",
 plot_svc_range95 <-  function(covar, pred) {
   outcome_lab <- case_when(substr(covar,1,3) == "oos" ~ "Outcome: OOS",
                            substr(covar,1,2) == "cl" ~ "Outcome: CL",
-                           substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
+                           substr(covar,1,3) == "haz" ~ "Outcome: HW")
   
   var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
                        grepl("schools", covar) ~ "Var: School per pop.",
@@ -368,20 +398,25 @@ plot_svc_range95 <-  function(covar, pred) {
   ggplot() +
     geom_raster(data = covar_sf, aes(fill = range95, geometry = geometry), 
               stat = "sf_coordinates") +
-    geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf(data = nga_gpz, fill = NA, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
                     pattern_alpha = 0.3,
-                    fill = NA) +
+                    fill = NA,
+                    pattern_colour = "white",
+                    colour = "white") +
     scale_fill_viridis_c() +
     scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(order = 2)) +
+           pattern = guide_legend(override.aes = list(colour = 'grey30',
+                                                      pattern_colour = "grey30"),
+                                  order = 2)) +
     coord_sf() +
     theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "95% CI\nrange") + 
     theme(
+      axis.text = element_text(size = 7),
       legend.key.size = unit(0.7, "lines"),
       legend.text = element_text(size = 7),
       legend.title = element_text(size = 8))
@@ -400,7 +435,7 @@ ggsave("output/plots/paper/svc_coefs_range95.png",
 plot_svc_range95_tf <-  function(covar, pred) {
   outcome_lab <- case_when(substr(covar,1,3) == "oos" ~ "Outcome: OOS",
                            substr(covar,1,2) == "cl" ~ "Outcome: CL",
-                           substr(covar,1,3) == "haz" ~ "Outcome: Haz. work")
+                           substr(covar,1,3) == "haz" ~ "Outcome: HW")
   
   var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
                        grepl("schools", covar) ~ "Var: School per pop.",
@@ -467,7 +502,7 @@ covar_clust_fit$summary.fixed %>%
         label = "covars",
         caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of geospatial covariates in Model 2 (linear).") %>%
   add_header_above(.,c(" " = 1, "Out of school" = 3, "Child labour" = 3,
-                       "Hazardous work" = 3)) %>%
+                       "HW" = 3)) %>%
   collapse_rows(columns = c(1), valign = "middle")%>%
   kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
   save_kable("output/tables/paper/geospat_covars.tex")
@@ -490,7 +525,7 @@ rbind(none = getfit(spat_clust_fit),
   tibble::rownames_to_column(var = "model") %>% 
   tidyr::separate_wider_delim(model, ".", names = c("model", "outcome")) %>% 
   mutate(outcome = factor(as.numeric(outcome), levels = 1:4, 
-                          labels = c("LWQ", "OOS", "CL", "Haz. work")),
+                          labels = c("LWQ", "OOS", "CL", "HW")),
          model = factor(model, levels = c("none", "covar", "svc"),
                         labels = c("Model 1 (no covariates)", "Model 2 (linear)", "Model 3 (SVC)"))) %>% 
   arrange(outcome,model) %>% 
@@ -498,7 +533,7 @@ rbind(none = getfit(spat_clust_fit),
   kable(format = "latex",
         booktabs = T,
         label = "sepdicwaic",
-        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in hazardous work (Haz. work).") %>%
+        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in HW (HW).") %>%
   collapse_rows(columns = 1, valign = "top") %>%
   kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
   save_kable("output/tables/paper/sep_dic_waic.tex")
@@ -509,10 +544,10 @@ plot_cov_dist <- function(covar, label, colors = c("#1f78b4", "#33a02c", "#ff7f0
   ggplot() +
     geom_line(data = covar_clust_fit$marginals.fixed[[paste0("oos_", covar)]], aes(x=x, y=y, color = "OOS")) +
     geom_line(data = covar_clust_fit$marginals.fixed[[paste0("cl_", covar)]], aes(x=x, y=y, color = "CL")) +
-    geom_line(data = covar_clust_fit$marginals.fixed[[paste0("haz_", covar)]], aes(x=x, y=y, color = "Haz. work")) +
+    geom_line(data = covar_clust_fit$marginals.fixed[[paste0("haz_", covar)]], aes(x=x, y=y, color = "HW")) +
     theme_bw() +
     scale_color_manual(values = colors, 
-                       breaks = as.factor(c("OOS", "CL", "Haz. work"))) +
+                       breaks = as.factor(c("OOS", "CL", "HW"))) +
     geom_vline(xintercept = 0, linewidth = 1) +
     labs(x = label,
          y = "Prob. density",
@@ -549,7 +584,7 @@ get_hyperpar_table <- function(fit) {
            outcome = case_when(grepl("lwq_", outcome) ~ "LWQ",
                                grepl("oos_", outcome) ~ "OOS",
                                grepl("cl_", outcome) ~ "CL",
-                               grepl("haz_", outcome) ~ "Haz. work"),
+                               grepl("haz_", outcome) ~ "HW"),
            hyperpar = factor(hyperpar, levels = c("Range","Stdev","Precision"),
                              labels = c("SPDE range", 
                                         "SPDE std. dev.", 
@@ -603,7 +638,7 @@ lapply(list("oos_svc", "cl_svc", "haz_svc"),
         label = "svcpars",
         caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of hyperparameters of spatial varying coefficients of Model 3.") %>%
   add_header_above(.,c(" " = 2, "Out of school" = 3, "Child labour" = 3,
-                       "Hazardous work" = 3)) %>% 
+                       "HW" = 3)) %>% 
   collapse_rows(columns = 1, valign = "top") %>%
   kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
   save_kable("output/tables/paper/svcpars.tex")
