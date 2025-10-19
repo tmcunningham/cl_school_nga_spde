@@ -274,9 +274,9 @@ save_mean_sd_spec_plot <- function(pred, effs, labs, filename,
 }
 
 spec_effs <- c("oos_spec", "cl_spec", "haz_spec")
-spec_labs <- c("OOS\nspecific spatial\neffect", 
-               "CL\nspecific spatial\neffect", 
-               "HW\nspecific\nspatial effect")
+spec_labs <- c("OOS\nspecific\nspatial\neffect", 
+               "CL\nspecific\nspatial\neffect", 
+               "HW\nspecific\nspatial\neffect")
 
 save_mean_sd_spec_plot(spat_clust_pred, effs = spec_effs,
                        labs = spec_labs,
@@ -352,6 +352,7 @@ plot_svc_mean <-  function(covar, pred) {
     geom_raster(data = pred[[covar]], aes(fill = mean, geometry = geometry), 
                 stat = "sf_coordinates") +
     geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
@@ -379,7 +380,7 @@ svc_mean_pw <- wrap_plots(svc_mean_plots, nrow = 3, axis_titles = "collect")
 
 ggsave("output/plots/paper/svc_coefs_mean.png",
        svc_mean_pw,
-       height = 20, width = 25, units = "cm")
+       height = 15, width = 25, units = "cm")
 
 
 # Plot 95% CI of SVC coefficient estimates
@@ -399,6 +400,7 @@ plot_svc_range95 <-  function(covar, pred) {
     geom_raster(data = covar_sf, aes(fill = range95, geometry = geometry), 
               stat = "sf_coordinates") +
     geom_sf(data = nga_gpz, fill = NA, colour = "white") +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
                     pattern_density = .03, 
                     pattern_spacing = 0.027, 
@@ -429,7 +431,7 @@ svc_range95_pw <- wrap_plots(svc_range95_plots, nrow = 3, axes = "collect")
 
 ggsave("output/plots/paper/svc_coefs_range95.png",
        svc_range95_pw,
-       height = 20, width = 25, units = "cm")
+       height = 15, width = 25, units = "cm")
 
 # Plot whether 95% CI of SVC coefficient estimates contains 0
 plot_svc_range95_tf <-  function(covar, pred) {
@@ -486,7 +488,7 @@ covar_clust_fit$summary.fixed %>%
                       "(Intercept)",
                       str_split_fixed(rowname, "_", 2)[as.numeric(rownames(.)), 2]),
          across(where(is.numeric), ~round(.x, 4)),
-         CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")")) %>% 
+         CI = paste0("(",format(`0.025quant`,digits = 2), ", ", format(`0.975quant`, digits = 2),")")) %>% 
   select(outcome, var, mean, sd, CI) %>% 
   filter(outcome != "lwq") %>% 
   tidyr::pivot_wider(id_cols = var,names_from = outcome, values_from = c(mean, sd, CI)) %>% 
@@ -498,13 +500,14 @@ covar_clust_fit$summary.fixed %>%
   kable(format = "latex", 
         col.names = c("Covariate", 
                       rep(c("Mean", "SD", "95% CI"),3)),
+        align = c("l", rep("r", 9)),
         booktabs = T,
         label = "covars",
         caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of geospatial covariates in Model 2 (linear).") %>%
-  add_header_above(.,c(" " = 1, "Out of school" = 3, "Child labour" = 3,
-                       "HW" = 3)) %>%
+  add_header_above(.,c(" " = 1, "Outcome: Out of school" = 3, "Outcome: Child labour" = 3,
+                       "Ooutcome: Hazardous Work" = 3)) %>%
   collapse_rows(columns = c(1), valign = "middle")%>%
-  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  kable_styling(latex_options = c("striped","hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/geospat_covars.tex")
 
 # DIC/WAIC/CPO table ----------------------------------------------------------
@@ -522,12 +525,13 @@ getfit <- function(fit) {
 rbind(none = getfit(spat_clust_fit), 
       covar = getfit(covar_clust_fit), 
       svc = getfit(svc_clust_fit)) %>% 
+  mutate(across(where(is.numeric),~round(.x,1))) %>% 
   tibble::rownames_to_column(var = "model") %>% 
   tidyr::separate_wider_delim(model, ".", names = c("model", "outcome")) %>% 
   mutate(outcome = factor(as.numeric(outcome), levels = 1:4, 
-                          labels = c("LWQ", "OOS", "CL", "HW")),
+                          labels = c("Baseline", "OOS", "CL", "HW")),
          model = factor(model, levels = c("none", "covar", "svc"),
-                        labels = c("Model 1 (no covariates)", "Model 2 (linear)", "Model 3 (SVC)"))) %>% 
+                        labels = c("Model 1", "Model 2", "Model 3"))) %>% 
   arrange(outcome,model) %>% 
   select(Outcome = outcome, Model = model, DIC = dic, WAIC = waic, CPO = cpo) %>% 
   kable(format = "latex",
@@ -535,8 +539,26 @@ rbind(none = getfit(spat_clust_fit),
         label = "sepdicwaic",
         caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in HW (HW).") %>%
   collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  kable_styling(full_width = F,latex_options = c("striped","hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/sep_dic_waic.tex")
+
+
+cbind(none = getfit(spat_clust_fit), 
+      covar = getfit(covar_clust_fit), 
+      svc = getfit(svc_clust_fit)) %>% 
+  mutate(across(where(is.numeric),~round(.x,1))) %>%
+  mutate(outcome = c("Baseline", "OOS", "CL", "HW")) %>%
+  relocate(outcome) %>% 
+  kable(format = "latex",
+        col.names = c("Outcome", rep(c("DIC","WAIC","CPO"),3)),
+        booktabs = T,
+        label = "sepdicwaic",
+        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in HW (HW).") %>%
+  add_header_above(.,c(" " = 1, "Model 1 (no covariates)" = 3, "Model 2 (linear)" = 3, "Model 3 (SVC)" = 3)) %>% 
+  collapse_rows(columns = 1, valign = "top") %>%
+  kable_styling(full_width = F,latex_options = c("striped","hold_position","scale_down")) %>% 
+  save_kable("output/tables/paper/sep_dic_waic.tex")
+
 
 # Visualise distributions of covariate fixed coefs
 
@@ -555,39 +577,40 @@ plot_cov_dist <- function(covar, label, colors = c("#1f78b4", "#33a02c", "#ff7f0
 }
 
 pop_dens_coef <- plot_cov_dist("pop_dens", "Pop. dens. coefficient estimate")
-ggsave("output/aag/pop_dens_coef_dist.png", plot = pop_dens_coef)
+ggsave("output/pop_dens_coef_dist.png", plot = pop_dens_coef)
 
 school_coef <- plot_cov_dist("schools", "Schools per pop. coefficient estimate")
-ggsave("output/aag/school_coef_dist.png", plot = school_coef)
+ggsave("output/school_coef_dist.png", plot = school_coef)
 
 cropland_coef <- plot_cov_dist("cropland", "Cropland coefficient estimate")
-ggsave("output/aag/cropland_coef_dist.png", plot = cropland_coef)
+ggsave("output/cropland_coef_dist.png", plot = cropland_coef)
 
 
 wrap_plots(list(pop_dens_coef,school_coef,cropland_coef), nrow = 3,
            guides = "collect", axes = "collect") %>% 
-  ggsave("output/aag/all_coef_dist.png", plot = .,
+  ggsave("output/all_coef_dist.png", plot = .,
          height = 17, width = 10, units = "cm")
 
 
 # Hyperpar tables ---------------------------------------------------------
 
-# Function to get hyperpars of random effects
 get_hyperpar_table <- function(fit) {
   fit$summary.hyperpar %>% 
     tibble::rownames_to_column() %>% 
     filter(!grepl("svc", rowname)) %>% 
     tidyr::separate_wider_delim(rowname, " for ", 
-                                names = c("hyperpar", "outcome")) %>%
-    mutate(across(where(is.numeric), ~round(.x, 4)),
+                                names = c("hyperpar", "outcome")) %>% 
+    mutate(across(where(is.numeric), ~ ifelse(hyperpar == "Range", 
+                                              format(round(.x,2), digits=2,nsmall = 0), 
+                                              format(round(.x,4), digits=4,nsmall = 0))), 
            CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")"),
-           outcome = case_when(grepl("lwq_", outcome) ~ "LWQ",
+           outcome = case_when(grepl("lwq_", outcome) ~ "Baseline",
                                grepl("oos_", outcome) ~ "OOS",
                                grepl("cl_", outcome) ~ "CL",
                                grepl("haz_", outcome) ~ "HW"),
            hyperpar = factor(hyperpar, levels = c("Range","Stdev","Precision"),
-                             labels = c("SPDE range", 
-                                        "SPDE std. dev.", 
+                             labels = c("Spatial eff. range", 
+                                        "Spatial eff. SD", 
                                         "Random eff. precision"))) %>% 
     arrange(hyperpar) %>% 
     select(hyperpar, outcome, mean, sd, CI)
@@ -600,13 +623,14 @@ lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit),
   kable(format = "latex",
         col.names = c("Hyperparameter", "Outcome", 
                       rep(c("Mean", "SD", "95% CI"),3)),
+        align = c(rep("l",2),rep("r",9)),
         booktabs = T,
         label = "hyperpars",
-        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of hyperparameters of random effects for all three models.") %>%
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of the range and standard deviation (SD) of the spatial effects and the precision of the non-spatial random effects for all three models.") %>%
   add_header_above(.,c(" " = 2, "Model 1 (no covariates)" = 3, "Model 2 (linear)" = 3,
                        "Model 3 (SVC)" = 3)) %>% 
   collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  kable_styling(latex_options = c("striped","hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/hyperpars.tex")
 
 # Function to get hyperparameter summary for spatially varying coefficients
@@ -617,12 +641,14 @@ get_svc_pars <- function(outcome) {
     tidyr::separate_wider_delim(rowname, " for ", names = c("hyperpar", "out_covar")) %>% 
     mutate(covar = case_when(grepl("pop_dens", out_covar) ~ "Pop. dens.",
                              grepl("schools", out_covar) ~ "Schools per pop.",
-                             grepl("cropland", out_covar) ~ "Cropland")) %>%
-    mutate(across(where(is.numeric), ~round(.x, 4)),
+                             grepl("cropland", out_covar) ~ "Cropland"),
+           across(where(is.numeric), ~ ifelse(hyperpar == "Range", 
+                                              format(round(.x,2), digits=2,nsmall = 0), 
+                                              format(round(.x,4), digits=4,nsmall = 0))),
            CI = paste0("(",`0.025quant`, ", ", `0.975quant`,")"),
            hyperpar = factor(hyperpar, levels = c("Range","Stdev"),
-                             labels = c("Range", 
-                                        "Std. dev."))) %>% 
+                             labels = c("SVC range", 
+                                        "SVC SD"))) %>% 
     arrange(hyperpar) %>% 
     select(hyperpar, covar, mean, sd, CI)
 }
@@ -634,13 +660,13 @@ lapply(list("oos_svc", "cl_svc", "haz_svc"),
   kable(format = "latex",
         col.names = c("Hyperparameter", "Covariate", 
                       rep(c("Mean", "SD", "95% CI"),3)),
+        align = c(rep("l",2),rep("r",9)),
         booktabs = T,
         label = "svcpars",
         caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of hyperparameters of spatial varying coefficients of Model 3.") %>%
-  add_header_above(.,c(" " = 2, "Out of school" = 3, "Child labour" = 3,
-                       "HW" = 3)) %>% 
+  add_header_above(.,c(" " = 2, "Outcome: Out of school" = 3, "Outcome: Child labour" = 3, "Outcome: Hazardous work" = 3)) %>% 
   collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(latex_options = c("striped","HOLD_position","scale_down")) %>% 
+  kable_styling(latex_options = c("striped","hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/svcpars.tex")
 
 
