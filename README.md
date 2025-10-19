@@ -18,9 +18,9 @@ UNICEF MICS survey and GIS data used by this project is openly available but mus
 ## Steps to run code
 
 1. Generate country API key at https://maps.giga.global/docs/explore-api and save this to the environment by creating a new `.Renviron` file with the line
-    GIGAMAPS_SCHOOL_KEY = "[your generated key]"
+    `GIGAMAPS_SCHOOL_KEY = "[your generated key]"`
 or run the following within your R session
-    Sys.setenv(GIGAMAPS_SCHOOL_KEY = "[your_generated_key]")
+    `Sys.setenv(GIGAMAPS_SCHOOL_KEY = "[your_generated_key]")`
 2. Download UNICEF MICS data and GIS packages for Nigeria 2021. This data can be publicly accessed via the UNICEF MICS website: https://mics.unicef.org/surveys?display=card&f[0]=round:53&f[1]=region:4131. Three folders must be downloaded and unzipped:
    - MICS datasets (saved as `data/mics/Nigeria MICS6 Datasets.zip`), which contains survey datasets
    - GPS datasets (saved as `data/mics/Nigeria MICS6 2021 spatial data.zip`), which contains anonymised cluster locations and boundary shapefiles. This data is free but may need to be requested before being available.
