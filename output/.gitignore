@@ -1,0 +1,6 @@
+*
+!.gitignore
+!data/
+!models/
+!plots/
+!tables/
