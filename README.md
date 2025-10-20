@@ -42,3 +42,4 @@ The scripts will save the following outputs within the `/output` folder:
 - all plots used in the paper (in the `/plots/paper` folder) as well as plots of the distribution of fixed effect coefficients from Model 2.
 - all tables used in the paper (in the `/tables/paper` folder)
 - all models as `.rds` objects (in the `/models` folder)
+- data downloaded from the Giga API and formatted spatial covariate raster files (in the `/data` folder)
