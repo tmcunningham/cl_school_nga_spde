@@ -128,11 +128,9 @@ cropland_p <- ggplot() +
 # Save covariate plots
 covar_pw <- wrap_plots(list(pop_dens_p, schools_p, cropland_p), nrow = 1)
 
-ggsave("output/plots/paper/covars.png",
+ggsave("output/plots/paper/covars.jpg",
        covar_pw,
-       width = 20,
-       height = 8,
-       units = "cm")
+       width = 14, height = 5.6, units = "cm", dpi = 1200)
 
 
 # Spatial effects and prediction plots ------------------------------------
@@ -144,12 +142,14 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
   
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
-    geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y) +
+    geom_sf(data = nga_gpz, fill = NA, linewidth = 0.25) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
-                    pattern_density = .03, 
-                    pattern_spacing = 0.027, 
-                    pattern_alpha = 0.3,
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
+                    pattern_colour = "grey50",
                     fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
@@ -158,12 +158,12 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
            pattern = guide_legend(order = 2)) +
     labs(fill = paste("Mean", fill_label)) +
     coord_sf() +
-    theme_bw() +
+    theme_bw(base_size = 4.9) +
     theme(axis.title = element_blank(),
-          axis.text = element_text(size = 7),
-          legend.key.size = unit(0.7, "lines"),
-          legend.text = element_text(size = 7),
-          legend.title = element_text(size = 8))
+          axis.text = element_text(size = 4.9),
+          legend.key.size = unit(0.5, "lines"),
+          legend.text = element_text(size = 4.9),
+          legend.title = element_text(size = 5.6))
              # rect = element_blank(),
              # axis.text = element_blank(),
              # axis.ticks = element_blank(),
@@ -178,30 +178,31 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
   ggplot() +
     geom_stars(data = pred_stars, aes(fill = sd)) +
-    geom_sf(data = nga_gpz, fill = NA, colour = "white") +
-    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y, colour = "white") +
+    geom_sf(data = nga_gpz, fill = NA, colour = "white", linewidth = 0.25) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
-                    pattern_density = .03, 
-                    pattern_spacing = 0.027, 
-                    pattern_alpha = 0.3,
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
                     fill = NA,
                     pattern_colour = "white",
-                    colour = "white")+
+                    colour = "white") +
     scale_fill_viridis_c(na.value = "transparent") +
     scale_pattern_identity(guide = "legend", name = "", 
                            breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(override.aes = list(colour = 'grey30',
-                                                      pattern_colour = "grey30"),
+           pattern = guide_legend(override.aes = list(colour = 'grey50',
+                                                      pattern_colour = "grey50"),
                                   order = 2)) +
     labs(fill = paste("SD", fill_label)) +
     coord_sf() +
-    theme_bw() +
+    theme_bw(base_size = 4.9) +
     theme(axis.title = element_blank(),
-          axis.text = element_text(size = 7),
-          legend.key.size = unit(0.7, "lines"),
-          legend.text = element_text(size = 7),
-          legend.title = element_text(size = 8))
+          axis.text = element_text(size = 4.9),
+          legend.key.size = unit(0.5, "lines"),
+          legend.text = element_text(size = 4.9),
+          legend.title = element_text(size = 5.6))
   # rect = element_blank(),
   # axis.text = element_blank(),
   # axis.ticks = element_blank(),
@@ -209,19 +210,22 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
 }
 
+plot_spat_eff_sd(spat_clust_pred, "oos_spec", "OOS")
+
+
 plot_spat_pred_mean <- function(pred, effect, fill_label) {
   
   pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
   
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
-    geom_sf(data = nga_gpz, fill = NA, colour = "white") +
-    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y, colour = "white") +
-    geom_sf_pattern(data = not_surveyed_sf, 
-                    aes(pattern = "crosshatch"), 
-                    pattern_density = .03, 
-                    pattern_spacing = 0.027, 
-                    pattern_alpha = 0.3, 
+    geom_sf(data = nga_gpz, fill = NA, colour = "white", linewidth = 0.25) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y, colour = "white") +
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
                     fill = NA,
                     pattern_colour = "white",
                     colour = "white") +
@@ -229,17 +233,17 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
     scale_pattern_identity(guide = "legend", name = "", 
                            breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(override.aes = list(colour = 'grey30',
-                                                      pattern_colour = "grey30"),
+           pattern = guide_legend(override.aes = list(colour = 'grey50',
+                                                      pattern_colour = "grey50"),
                                   order = 2)) +
     labs(fill = paste("Mean", fill_label)) +
     coord_sf() +
-    theme_bw() +
+    theme_bw(base_size = 4.9) +
     theme(axis.title = element_blank(),
-          axis.text = element_text(size = 7),
-          legend.key.size = unit(0.7, "lines"),
-          legend.text = element_text(size = 7),
-          legend.title = element_text(size = 8))
+          axis.text = element_text(size = 4.9),
+          legend.key.size = unit(0.5, "lines"),
+          legend.text = element_text(size = 4.9),
+          legend.title = element_text(size = 5.6))
   # rect = element_blank(),
   # axis.text = element_blank(),
   # axis.ticks = element_blank(),
@@ -251,8 +255,8 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
 # Save mean and SD spec effect plots for all models
 save_mean_sd_spec_plot <- function(pred, effs, labs, filename, 
                               folder = "output/plots/paper/",
-                              heightcm = 18, widthcm = 20,
-                              dpi = 800){
+                              heightcm = 12.6, widthcm = 14,
+                              dpi = 1200){
   
   plots <- list()
   for(j in 1:length(effs)) {
@@ -280,22 +284,21 @@ spec_labs <- c("OOS\nspecific\nspatial\neffect",
 
 save_mean_sd_spec_plot(spat_clust_pred, effs = spec_effs,
                        labs = spec_labs,
-                       "spat_model_spec_effs.png",
-                       dpi = 800)
+                       "spat_model_spec_effs.jpg")
 
 save_mean_sd_spec_plot(covar_clust_pred, effs = spec_effs,
                        labs = spec_labs,
-                       "sup_mat/covar_model_spec_effs.png")
+                       "sup_mat/covar_model_spec_effs.jpg")
 
 save_mean_sd_spec_plot(svc_clust_pred, effs = spec_effs,
                        labs = spec_labs,
-                       "sup_mat/svc_model_spec_effs.png")
+                       "sup_mat/svc_model_spec_effs.jpg")
 
 # Save mean and SD prediction plots for all models
 save_mean_sd_pred_plot <- function(pred, effs, labs, filename, 
                                    folder = "output/plots/paper/",
-                                   heightcm = 18, widthcm = 20,
-                                   dpi = 800){
+                                   heightcm = 13, widthcm = 14,
+                                   dpi = 1200){
   
   plots <- list()
   for(j in 1:length(effs)) {
@@ -323,16 +326,15 @@ pred_labs <- c("predicted\nOOS risk",
 
 save_mean_sd_pred_plot(spat_clust_pred, effs = pred_effs,
                        labs = pred_labs,
-                       "spat_model_pred.png",
-                       dpi = 800)
+                       "spat_model_pred.jpg")
 
 save_mean_sd_pred_plot(covar_clust_pred, effs = pred_effs,
                        labs = pred_labs,
-                       "sup_mat/covar_model_pred.png")
+                       "sup_mat/covar_model_pred.jpg")
 
 save_mean_sd_pred_plot(svc_clust_pred, effs = pred_effs,
                        labs = pred_labs,
-                       "sup_mat/svc_model_pred.png")
+                       "sup_mat/svc_model_pred.jpg")
 
 
 # SVC coefficient plots ---------------------------------------------------
@@ -351,26 +353,30 @@ plot_svc_mean <-  function(covar, pred) {
   ggplot() +
     geom_raster(data = pred[[covar]], aes(fill = mean, geometry = geometry), 
                 stat = "sf_coordinates") +
-    geom_sf(data = nga_gpz, fill = NA) +
-    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y) +
+    geom_sf(data = nga_gpz, fill = NA, linewidth = 0.21) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.4, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
-                    pattern_density = .03, 
-                    pattern_spacing = 0.027, 
-                    pattern_alpha = 0.3,
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
+                    pattern_colour = "grey50",
                     fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
     scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(order = 2)) +
+           pattern = guide_legend(override.aes = list(pattern_spacing = 0.0296,
+                                                      pattern_size = 0.12),
+                                  order = 2)) +
     coord_sf() +
-    theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "Mean") + 
-    theme(
-          axis.text = element_text(size = 7),
-          legend.key.size = unit(0.7, "lines"),
-          legend.text = element_text(size = 7),
-          legend.title = element_text(size = 8))
+    theme_bw(base_size = 3.9) +
+    theme(axis.title = element_text(size = 6.16),
+          axis.text = element_text(size = 3.9),
+          legend.key.size = unit(0.4, "lines"),
+          legend.text = element_text(size = 3.9),
+          legend.title = element_text(size = 4.5))
 }
 
 svc_mean_plots <- lapply(names(svc_clust_coef_pred),
@@ -378,9 +384,10 @@ svc_mean_plots <- lapply(names(svc_clust_coef_pred),
 
 svc_mean_pw <- wrap_plots(svc_mean_plots, nrow = 3, axis_titles = "collect")
 
-ggsave("output/plots/paper/svc_coefs_mean.png",
+ggsave("output/plots/paper/svc_coefs_mean.jpg",
        svc_mean_pw,
-       height = 15, width = 25, units = "cm")
+       height = 8.4, width = 14, units = "cm",
+       dpi = 1200)
 
 
 # Plot 95% CI of SVC coefficient estimates
@@ -399,29 +406,30 @@ plot_svc_range95 <-  function(covar, pred) {
   ggplot() +
     geom_raster(data = covar_sf, aes(fill = range95, geometry = geometry), 
               stat = "sf_coordinates") +
-    geom_sf(data = nga_gpz, fill = NA, colour = "white") +
-    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 2.5, nudge_y = nga_gpz$nudge_y, colour = "white") +
+    geom_sf(data = nga_gpz, fill = NA, colour = "white", linewidth = 0.21) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.4, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
-                    pattern_density = .03, 
-                    pattern_spacing = 0.027, 
-                    pattern_alpha = 0.3,
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
                     fill = NA,
                     pattern_colour = "white",
                     colour = "white") +
     scale_fill_viridis_c() +
     scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(override.aes = list(colour = 'grey30',
-                                                      pattern_colour = "grey30"),
+           pattern = guide_legend(override.aes = list(pattern_spacing = 0.0296,
+                                                      pattern_size = 0.12),
                                   order = 2)) +
     coord_sf() +
-    theme_bw() +
     labs(x = var_lab, y = outcome_lab, fill = "95% CI\nrange") + 
-    theme(
-      axis.text = element_text(size = 7),
-      legend.key.size = unit(0.7, "lines"),
-      legend.text = element_text(size = 7),
-      legend.title = element_text(size = 8))
+    theme_bw(base_size = 3.9) +
+    theme(axis.title = element_text(size = 6.16),
+          axis.text = element_text(size = 3.9),
+          legend.key.size = unit(0.4, "lines"),
+          legend.text = element_text(size = 3.9),
+          legend.title = element_text(size = 4.5))
 }
 
 svc_range95_plots <- lapply(names(svc_clust_coef_pred),
@@ -429,9 +437,10 @@ svc_range95_plots <- lapply(names(svc_clust_coef_pred),
 
 svc_range95_pw <- wrap_plots(svc_range95_plots, nrow = 3, axes = "collect")
 
-ggsave("output/plots/paper/svc_coefs_range95.png",
+ggsave("output/plots/paper/svc_coefs_range95.jpg",
        svc_range95_pw,
-       height = 15, width = 25, units = "cm")
+       height = 8.4, width = 14, units = "cm",
+       dpi = 1200)
 
 # Plot whether 95% CI of SVC coefficient estimates contains 0
 plot_svc_range95_tf <-  function(covar, pred) {
@@ -448,22 +457,28 @@ plot_svc_range95_tf <-  function(covar, pred) {
   
   ggplot() +
     gg(data = covar_sf, aes(fill = range95), geom = "tile", colour = NA) +
-    geom_sf(data = nga_gpz, fill = NA) +
+    geom_sf(data = nga_gpz, fill = NA, linewidth = 0.21) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.4, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
-                    pattern_density = .03, 
-                    pattern_spacing = 0.027, 
-                    pattern_alpha = 0.3,
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
+                    pattern_colour = "grey50",
                     fill = NA) +
     coord_sf() +
     scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
     guides(fill = guide_colorbar(order = 1),
-           pattern = guide_legend(order = 2)) +
-    theme_bw() +
+           pattern = guide_legend(override.aes = list(pattern_spacing = 0.0296,
+                                                      pattern_size = 0.12),
+                                  order = 2)) +
     labs(x = var_lab, y = outcome_lab, fill = "95% CI\nrange") + 
-    theme(
-      legend.key.size = unit(0.7, "lines"),
-      legend.text = element_text(size = 7),
-      legend.title = element_text(size = 8))
+    theme_bw(base_size = 3.9) +
+    theme(axis.title = element_text(size = 6.16),
+          axis.text = element_text(size = 3.9),
+          legend.key.size = unit(0.4, "lines"),
+          legend.text = element_text(size = 3.9),
+          legend.title = element_text(size = 4.5))
 }
 
 svc_range95_tf_plots <- lapply(names(svc_clust_coef_pred),
@@ -471,9 +486,10 @@ svc_range95_tf_plots <- lapply(names(svc_clust_coef_pred),
 
 svc_range95_tf_pw <- wrap_plots(svc_range95_tf_plots, nrow = 3, axis_titles = "collect")
 
-ggsave("output/plots/model_results/clust_lwq_svc_model/svc_coefs_range95_tf.png",
+ggsave("output/plots/model_results/clust_lwq_svc_model/svc_coefs_range95_tf.jpg",
        svc_range95_tf_pw,
-       height = 20, width = 23, units = "cm")
+       height = 8.4, width = 14, units = "cm",
+       dpi = 1200)
 
 # Covariate table ---------------------------------------------------------
 
@@ -503,11 +519,11 @@ covar_clust_fit$summary.fixed %>%
         align = c("l", rep("r", 9)),
         booktabs = T,
         label = "covars",
-        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of geospatial covariates in Model 2 (linear).") %>%
+        caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of coefficients of geospatial covariates in Model 2 (linear).") %>%
   add_header_above(.,c(" " = 1, "Outcome: Out of school" = 3, "Outcome: Child labour" = 3,
                        "Ooutcome: Hazardous Work" = 3)) %>%
   collapse_rows(columns = c(1), valign = "middle")%>%
-  kable_styling(latex_options = c("striped","hold_position","scale_down")) %>% 
+  kable_styling(latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/geospat_covars.tex")
 
 # DIC/WAIC/CPO table ----------------------------------------------------------
@@ -522,27 +538,6 @@ getfit <- function(fit) {
 }
 
 # Save table of measures of fit for each outcome for each model
-rbind(none = getfit(spat_clust_fit), 
-      covar = getfit(covar_clust_fit), 
-      svc = getfit(svc_clust_fit)) %>% 
-  mutate(across(where(is.numeric),~round(.x,1))) %>% 
-  tibble::rownames_to_column(var = "model") %>% 
-  tidyr::separate_wider_delim(model, ".", names = c("model", "outcome")) %>% 
-  mutate(outcome = factor(as.numeric(outcome), levels = 1:4, 
-                          labels = c("Baseline", "OOS", "CL", "HW")),
-         model = factor(model, levels = c("none", "covar", "svc"),
-                        labels = c("Model 1", "Model 2", "Model 3"))) %>% 
-  arrange(outcome,model) %>% 
-  select(Outcome = outcome, Model = model, DIC = dic, WAIC = waic, CPO = cpo) %>% 
-  kable(format = "latex",
-        booktabs = T,
-        label = "sepdicwaic",
-        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in HW (HW).") %>%
-  collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(full_width = F,latex_options = c("striped","hold_position","scale_down")) %>% 
-  save_kable("output/tables/paper/sep_dic_waic.tex")
-
-
 cbind(none = getfit(spat_clust_fit), 
       covar = getfit(covar_clust_fit), 
       svc = getfit(svc_clust_fit)) %>% 
@@ -553,10 +548,10 @@ cbind(none = getfit(spat_clust_fit),
         col.names = c("Outcome", rep(c("DIC","WAIC","CPO"),3)),
         booktabs = T,
         label = "sepdicwaic",
-        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: children in the lowest wealth quintile (LWQ), children out of school (OOS), children in child labour (CL), and children in HW (HW).") %>%
+        caption = "DIC, WAIC and CPO measures of model fit for all three models for each outcome variable: baseline, children out of school (OOS), children in child labour (CL), and children in hazardous work (HW).") %>%
   add_header_above(.,c(" " = 1, "Model 1 (no covariates)" = 3, "Model 2 (linear)" = 3, "Model 3 (SVC)" = 3)) %>% 
   collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(full_width = F,latex_options = c("striped","hold_position","scale_down")) %>% 
+  kable_styling(full_width = F,latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/sep_dic_waic.tex")
 
 
@@ -577,18 +572,18 @@ plot_cov_dist <- function(covar, label, colors = c("#1f78b4", "#33a02c", "#ff7f0
 }
 
 pop_dens_coef <- plot_cov_dist("pop_dens", "Pop. dens. coefficient estimate")
-ggsave("output/pop_dens_coef_dist.png", plot = pop_dens_coef)
+ggsave("output/pop_dens_coef_dist.jpg", plot = pop_dens_coef)
 
 school_coef <- plot_cov_dist("schools", "Schools per pop. coefficient estimate")
-ggsave("output/school_coef_dist.png", plot = school_coef)
+ggsave("output/school_coef_dist.jpg", plot = school_coef)
 
 cropland_coef <- plot_cov_dist("cropland", "Cropland coefficient estimate")
-ggsave("output/cropland_coef_dist.png", plot = cropland_coef)
+ggsave("output/cropland_coef_dist.jpg", plot = cropland_coef)
 
 
 wrap_plots(list(pop_dens_coef,school_coef,cropland_coef), nrow = 3,
            guides = "collect", axes = "collect") %>% 
-  ggsave("output/all_coef_dist.png", plot = .,
+  ggsave("output/all_coef_dist.jpg", plot = .,
          height = 17, width = 10, units = "cm")
 
 
@@ -630,7 +625,7 @@ lapply(list(spat_clust_fit, covar_clust_fit, svc_clust_fit),
   add_header_above(.,c(" " = 2, "Model 1 (no covariates)" = 3, "Model 2 (linear)" = 3,
                        "Model 3 (SVC)" = 3)) %>% 
   collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(latex_options = c("striped","hold_position","scale_down")) %>% 
+  kable_styling(latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/hyperpars.tex")
 
 # Function to get hyperparameter summary for spatially varying coefficients
@@ -666,7 +661,7 @@ lapply(list("oos_svc", "cl_svc", "haz_svc"),
         caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of hyperparameters of spatial varying coefficients of Model 3.") %>%
   add_header_above(.,c(" " = 2, "Outcome: Out of school" = 3, "Outcome: Child labour" = 3, "Outcome: Hazardous work" = 3)) %>% 
   collapse_rows(columns = 1, valign = "top") %>%
-  kable_styling(latex_options = c("striped","hold_position","scale_down")) %>% 
+  kable_styling(latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/svcpars.tex")
 
 
