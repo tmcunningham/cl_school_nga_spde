@@ -77,11 +77,11 @@ pop_dens_p <- ggplot() +
   coord_sf() +
   theme_bw() +
   theme(axis.title = element_blank(),
-        axis.text = element_text(size = 6),
-        legend.key.height = unit(0.7, "lines"),
-        legend.key.width = unit(.75, "cm"),
-        legend.text = element_text(size = 6),
-        legend.title = element_text(size = 8),
+        axis.text = element_text(size = 4),
+        legend.key.width = unit(.5, "cm"),
+        legend.key.height = unit(0.5, "lines"),
+        legend.text = element_text(size = 4),
+        legend.title = element_text(size = 5),
         legend.position = "bottom")
 
 schools_p <- ggplot() +
@@ -97,11 +97,11 @@ schools_p <- ggplot() +
   coord_sf() +
   theme_bw() +
   theme(axis.title = element_blank(),
-        axis.text = element_text(size = 6),
-        legend.key.height = unit(0.7, "lines"),
-        legend.key.width = unit(.75, "cm"),
-        legend.text = element_text(size = 6),
-        legend.title = element_text(size = 8),
+        axis.text = element_text(size = 4),
+        legend.key.width = unit(.5, "cm"),
+        legend.key.height = unit(0.5, "lines"),
+        legend.text = element_text(size = 4),
+        legend.title = element_text(size = 5),
         legend.position = "bottom")
 
 
@@ -118,11 +118,11 @@ cropland_p <- ggplot() +
   coord_sf() +
   theme_bw() +
   theme(axis.title = element_blank(),
-        axis.text = element_text(size = 6),
-        legend.key.width = unit(.75, "cm"),
-        legend.key.height = unit(0.7, "lines"),
-        legend.text = element_text(size = 6),
-        legend.title = element_text(size = 8),
+        axis.text = element_text(size = 4),
+        legend.key.width = unit(.5, "cm"),
+        legend.key.height = unit(0.5, "lines"),
+        legend.text = element_text(size = 4),
+        legend.title = element_text(size = 5),
         legend.position = "bottom")
 
 # Save covariate plots
