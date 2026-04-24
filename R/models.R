@@ -122,6 +122,9 @@ pred_df <- as(raster::stack(spat_covars_r), "SpatialPointsDataFrame")
 # Create new clust values for prediction
 pred_df$clust <- as.integer(1:nrow(pred_df) + max(agg_sf$clust))
 
+# Convert to sf
+pred_sf <- st_as_sf(pred_df)
+
 # Model setup -------------------------------------------------------------------
 
 # Extract coordinates
@@ -135,22 +138,19 @@ mesh <- inla.mesh.2d(loc = coords,
                      cutoff = 10,
                      max.n = c(48000, 16000),
                      crs = epsg32632km)
+# Plot mesh
+# ggplot() +
+#   geom_fm(data = mesh)+
+#   theme_minimal() +
+#   theme(axis.title = element_blank(),
+#         legend.key.height = unit(0.7, "lines"),
+#         legend.key.width = unit(.75, "cm"),
+#         legend.text = element_text(size = 6),
+#         legend.title = element_text(size = 8),
+#         legend.position = "bottom",
+#         panel.grid = element_blank(), 
+#         axis.text = element_blank())
 
-plot(mesh)
-
-ggplot() +
-  geom_fm(data = mesh)+
-  theme_minimal() +
-  theme(axis.title = element_blank(),
-        legend.key.height = unit(0.7, "lines"),
-        legend.key.width = unit(.75, "cm"),
-        legend.text = element_text(size = 6),
-        legend.title = element_text(size = 8),
-        legend.position = "bottom",
-        panel.grid = element_blank(), 
-        axis.text = element_blank())
-
-ggsave("output/gisruk/mesh.png", dpi = 800)
 
 # Coarser mesh for quicker computation
 # mesh <- inla.mesh.2d(loc = coords,
@@ -249,7 +249,7 @@ saveRDS(spat_clust_fit, file = "output/models/final_models/spat_fit.rds")
 
 
 # Predict empty model
-spat_clust_pred <- predict(spat_clust_fit, pred_df,
+spat_clust_pred <- predict(spat_clust_fit, pred_sf,
                            ~list(
                              logit_lwq = lwq_clust + lwq_spat,
                              logit_oos = oos_clust + lwq_spat + oos_spec,
@@ -320,7 +320,7 @@ covar_clust_fit <- bru(cmp, covar_lik_lwq, covar_lik_oos, covar_lik_cl, covar_li
 saveRDS(covar_clust_fit, file = "output/models/final_models/covar_fit.rds")
 
 # Predict covar model
-covar_clust_pred <- predict(covar_clust_fit, pred_df, 
+covar_clust_pred <- predict(covar_clust_fit, pred_sf, 
                       ~list(
                         logit_lwq = lwq_clust + lwq_spat,
                         logit_oos = oos_clust + lwq_spat + oos_spec + oos_pop_dens + oos_schools,
@@ -391,7 +391,7 @@ saveRDS(svc_clust_fit, file = "output/models/final_models/svc_fit.rds")
 
 
 # Predict on raster
-svc_clust_pred <- predict(svc_clust_fit, pred_df, 
+svc_clust_pred <- predict(svc_clust_fit, pred_sf, 
                     ~list(
                       logit_lwq = lwq_clust + lwq_spat,
                       logit_oos = oos_clust + lwq_spat + oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland,
@@ -418,11 +418,11 @@ svc_clust_pred <- predict(svc_clust_fit, pred_df,
 saveRDS(svc_clust_pred, "output/models/final_models/svc_pred.rds")
 
 # Predict SVC coeffs at a 5km grid resolution
-svc_pred_df <- fm_pixels(mesh, mask = nga_boundary,
+svc_pred_sf <- fm_pixels(mesh, mask = nga_boundary,
                          dims = round(c(nga_bbox$xmax - nga_bbox$xmin, nga_bbox$ymax - nga_bbox$ymin)/5))
 
 
-svc_clust_coef_pred <- predict(svc_clust_fit, svc_pred_df,
+svc_clust_coef_pred <- predict(svc_clust_fit, svc_pred_sf,
                          ~list(oos_svc_pop_dens = oos_svc_pop_dens_eval(geometry),
                                oos_svc_schools = oos_svc_schools_eval(geometry),
                                oos_svc_cropland = oos_svc_cropland_eval(geometry),
