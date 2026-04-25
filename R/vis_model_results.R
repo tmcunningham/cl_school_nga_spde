@@ -138,7 +138,11 @@ ggsave("output/plots/paper/covars.jpg",
 # Functions to plot spatial effects
 plot_spat_eff_mean <- function(pred, effect, fill_label) {
   
-  pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  if (inherits(pred[[effect]], "Spatial")) {
+    pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  } else {
+    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))[nga_boundary]
+  }
   
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
@@ -174,7 +178,11 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
 
 plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
-  pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  if (inherits(pred[[effect]], "Spatial")) {
+    pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  } else {
+    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))
+  }
   
   ggplot() +
     geom_stars(data = pred_stars, aes(fill = sd)) +
@@ -215,7 +223,11 @@ plot_spat_eff_sd(spat_clust_pred, "oos_spec", "OOS")
 
 plot_spat_pred_mean <- function(pred, effect, fill_label) {
   
-  pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  if (inherits(pred[[effect]], "Spatial")) {
+    pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
+  } else {
+    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))
+  }
   
   p <- ggplot() +
     geom_stars(data = pred_stars, aes(fill = mean)) +
