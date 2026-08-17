@@ -36,7 +36,6 @@ covar_clust_pred <- predict(covar_clust_fit, pred_sf,
                               pred_haz = plogis(haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland)
                             ),
                             n.samples = N_PRED_SAMPLES,
-                            seed = PRED_SEED,
                             num.threads = INLA_THREADS)
 
 # Save prediction

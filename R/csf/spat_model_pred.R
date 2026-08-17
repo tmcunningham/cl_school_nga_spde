@@ -36,7 +36,6 @@ spat_clust_pred <- predict(spat_clust_fit, pred_sf,
                              pred_haz = plogis(haz_clust + lwq_spat + haz_spec)
                            ),
                            n.samples = N_PRED_SAMPLES,
-                           seed = PRED_SEED,
                            num.threads = INLA_THREADS)
 
 # Save prediction

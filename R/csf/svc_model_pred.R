@@ -36,7 +36,6 @@ svc_clust_pred <- predict(svc_clust_fit, pred_sf,
                             pred_haz = plogis(haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland)
                           ),
                           n.samples = N_PRED_SAMPLES,
-                          seed = PRED_SEED,
                           num.threads = INLA_THREADS)
 
 # Save prediction

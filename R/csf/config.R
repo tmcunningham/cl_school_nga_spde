@@ -39,4 +39,3 @@ INLA_THREADS <- paste0(N_INLA_THREADS, ":1")
 N_PRED_SAMPLES <- as.integer(
   Sys.getenv("N_PRED_SAMPLES", unset = "500")
 )
-PRED_SEED <- 123L
