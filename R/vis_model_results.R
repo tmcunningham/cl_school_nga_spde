@@ -218,9 +218,6 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
 }
 
-plot_spat_eff_sd(spat_clust_pred, "oos_spec", "OOS")
-
-
 plot_spat_pred_mean <- function(pred, effect, fill_label) {
   
   if (inherits(pred[[effect]], "Spatial")) {
@@ -675,7 +672,6 @@ lapply(list("oos_svc", "cl_svc", "haz_svc"),
   collapse_rows(columns = 1, valign = "top") %>%
   kable_styling(latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/svcpars.tex")
-
 
 
 
