@@ -176,7 +176,7 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
   return(p)
 }
 
-plot_spat_eff_gt0 <- function(pred, effect, plot_label) {
+plot_spat_eff_gt0 <- function(pred, effect, fill_label) {
   
   prob_effect <- paste0("prob_", effect, "_gt0")
   
@@ -226,7 +226,7 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
   if (inherits(pred[[effect]], "Spatial")) {
     pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
   } else {
-    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))
+    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))[nga_boundary]
   }
   
   ggplot() +
@@ -268,7 +268,7 @@ plot_spat_pred_mean <- function(pred, effect, fill_label) {
   if (inherits(pred[[effect]], "Spatial")) {
     pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
   } else {
-    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))
+    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))[nga_boundary]
   }
   
   p <- ggplot() +
