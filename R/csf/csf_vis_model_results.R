@@ -61,6 +61,22 @@ nga_gpz <- nga_gpz_all %>%
   select(lbl, nudge_y)
 
 
+get_prediction_sf <- function(pred, effect) {
+  
+  effect_sf <- pred[[effect]]
+  
+  if (inherits(effect_sf, "Spatial")) {
+    effect_sf <- st_as_sf(effect_sf)
+  }
+  
+  st_filter(
+    effect_sf,
+    nga_boundary,
+    .predicate = st_intersects
+  )
+}
+
+
 # Area not surveyed by MICS
 not_surveyed_sf <- nga_gpz_all %>% 
   filter(MICSGEO == "Not surveyed") %>% 
@@ -71,14 +87,14 @@ not_surveyed_sf <- nga_gpz_all %>%
 # Functions to plot spatial effects
 plot_spat_eff_mean <- function(pred, effect, fill_label) {
   
-  if (inherits(pred[[effect]], "Spatial")) {
-    pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
-  } else {
-    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))[nga_boundary]
-  }
+  pred_sf <- get_prediction_sf(pred, effect)
   
   p <- ggplot() +
-    geom_stars(data = pred_stars, aes(fill = mean)) +
+    geom_raster(
+      data = pred_sf,
+      aes(fill = mean, geometry = geometry),
+      stat = "sf_coordinates"
+    ) +
     geom_sf(data = nga_gpz, fill = NA, linewidth = 0.25) +
     geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
@@ -113,18 +129,14 @@ plot_spat_eff_gt0 <- function(pred, effect, fill_label) {
   
   prob_effect <- paste0("prob_", effect, "_gt0")
   
-  if (inherits(pred[[prob_effect]], "Spatial")) {
-    pred_stars <- st_as_stars(
-      as(pred[[prob_effect]], "SpatialPixelsDataFrame")
-    )
-  } else {
-    pred_stars <- st_as_stars(
-      st_rasterize(pred[[prob_effect]])
-    )[nga_boundary]
-  }
+  pred_sf <- get_prediction_sf(pred, prob_effect)
   
   p <- ggplot() +
-    geom_stars(data = pred_stars, aes(fill = mean)) +
+    geom_raster(
+      data = pred_sf,
+      aes(fill = mean, geometry = geometry),
+      stat = "sf_coordinates"
+    ) +
     geom_sf(data = nga_gpz, fill = NA, linewidth = 0.25) +
     geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y) +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"),
@@ -156,14 +168,14 @@ plot_spat_eff_gt0 <- function(pred, effect, fill_label) {
 
 plot_spat_eff_sd <- function(pred, effect, fill_label) {
   
-  if (inherits(pred[[effect]], "Spatial")) {
-    pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
-  } else {
-    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))[nga_boundary]
-  }
+  pred_sf <- get_prediction_sf(pred, effect)
   
   ggplot() +
-    geom_stars(data = pred_stars, aes(fill = sd)) +
+    geom_raster(
+      data = pred_sf,
+      aes(fill = sd, geometry = geometry),
+      stat = "sf_coordinates"
+    ) +
     geom_sf(data = nga_gpz, fill = NA, colour = "white", linewidth = 0.25) +
     geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
@@ -198,14 +210,14 @@ plot_spat_eff_sd <- function(pred, effect, fill_label) {
 
 plot_spat_pred_mean <- function(pred, effect, fill_label) {
   
-  if (inherits(pred[[effect]], "Spatial")) {
-    pred_stars <- st_as_stars(as(pred[[effect]], "SpatialPixelsDataFrame"))
-  } else {
-    pred_stars <- st_as_stars(st_rasterize(pred[[effect]]))[nga_boundary]
-  }
+  pred_sf <- get_prediction_sf(pred, effect)
   
   p <- ggplot() +
-    geom_stars(data = pred_stars, aes(fill = mean)) +
+    geom_raster(
+      data = pred_sf,
+      aes(fill = mean, geometry = geometry),
+      stat = "sf_coordinates"
+    ) +
     geom_sf(data = nga_gpz, fill = NA, colour = "white", linewidth = 0.25) +
     geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y, colour = "white") +
     geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
