@@ -4,7 +4,7 @@
 prior_ranges <- c(300, 1500)
 
 # Define CRS based on https://epsg.io/32632 but with units set to be km
-epsg32632km <- "+proj=utm +zone=33 +datum=WGS84 +units=km +no_defs +type=crs"
+epsg32632km <- "+proj=utm +zone=32 +datum=WGS84 +units=km +no_defs +type=crs"
 
 # Read in HH data
 hh_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
@@ -184,10 +184,22 @@ for (r in prior_ranges) {
   )
   
   # Save fit
-  fit_file <- paste0("output/models/final_models/spat_fit_range_prior", r, ".rds")
+  fit_file <- paste0("output/models/range_prior/spat_fit_range_prior", r, ".rds")
   saveRDS(spat_clust_fit, file = fit_file)
   
   # Predict empty model
+  spat_clust_pred <- predict(spat_clust_fit, pred_sf,
+                             ~ list(
+                               lwq_spat = lwq_spat,
+                               oos_spec = oos_spec,
+                               cl_spec = cl_spec,
+                               haz_spec = haz_spec
+                             ))
+  
+  # Save prediction
+  pred_file <- paste0("output/models/range_prior/spat_pred_range_prior", r, ".rds")
+  saveRDS(spat_clust_pred, file = pred_file)
+  
   spat_clust_pred <- predict(spat_clust_fit300, pred_sf,
                              ~list(
                                lwq_spat = lwq_spat,
@@ -196,12 +208,15 @@ for (r in prior_ranges) {
                                haz_spec = haz_spec
                              ))
   # Save prediction
-  pred_file <- paste0("output/models/final_models/spat_pred_range_prior", 300, ".rds")
+  pred_file <- paste0("output/models/range_prior/spat_pred_range_prior", 300, ".rds")
   saveRDS(spat_clust_pred, file = pred_file)
 }
 
-spat_clust_pred300 <- readRDS("output/models/final_models/spat_pred_range_prior300.rds")
-spat_clust_pred1500 <- readRDS("output/models/final_models/spat_pred_range_prior1500.rds")
+spat_clust_pred300 <- readRDS("output/models/range_prior/spat_pred_range_prior300.rds")
+spat_clust_pred1500 <- readRDS("output/models/range_prior/spat_pred_range_prior1500.rds")
+
+
+spat_clust_fit1500 <- readRDS("output/models/range_prior/spat_fit_range_prior1500.rds")
 
 
 # Plot mean surfaces ------------------------------------------------------
@@ -283,9 +298,9 @@ ggsave("output/plots/paper/sup_mat/spat_model_spec_effs_rangeprior.jpg",
 
 # Plot posterior hyperpar densities ---------------------------------------
 
-spat_clust_fit300 <- readRDS("output/models/final_models/spat_fit_prior300km.rds")
-spat_clust_fit1000 <- readRDS("output/models/final_models/spat_fit.rds")
-spat_clust_fit1500 <- readRDS("output/models/final_models/spat_fit_prior1500km.rds")
+spat_clust_fit300 <- readRDS("output/models/range_prior/spat_fit_range_prior300.rds")
+spat_clust_fit1000 <- readRDS("output/models/csf/spat_fit.rds")
+spat_clust_fit1500 <- readRDS("output/models/range_prior/spat_fit_range_prior1500.rds")
 
 fits <- list(
   "P(r < 300km) = 0.5" = spat_clust_fit300,
@@ -323,7 +338,7 @@ for (prior in names(fits)) {
     out[[raw_name]] <- df
   }
   
-  all_dfs[[prior]] <- bind_rows(out) %>% left_join(hp_key, by = "raw_name")
+  all_dfs[[prior]] <- bind_rows(out) %>% left_join(par_key, by = "raw_name")
 }
 
 

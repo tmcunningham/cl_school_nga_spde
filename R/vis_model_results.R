@@ -12,7 +12,7 @@ library(patchwork)
 library(ggpattern)
 
 # Define CRS based on https://epsg.io/32632 but with units set to be km
-epsg32632km <- "+proj=utm +zone=33 +datum=WGS84 +units=km +no_defs +type=crs"
+epsg32632km <- "+proj=utm +zone=32 +datum=WGS84 +units=km +no_defs +type=crs"
 
 options(scipen = 999)
 
@@ -20,15 +20,15 @@ options(scipen = 999)
 spat_covars_r <- rast("output/data/spatial_covariate_1km_raster.tif")
 
 # Read in models and predictions
-spat_clust_fit <- readRDS("output/models/final_models/spat_fit.rds")
-covar_clust_fit <- readRDS("output/models/final_models/covar_fit.rds")
-svc_clust_fit <- readRDS("output/models/final_models/svc_fit.rds")
+spat_clust_fit <- readRDS("output/models/csf/spat_fit.rds")
+covar_clust_fit <- readRDS("output/models/csf/covar_fit.rds")
+svc_clust_fit <- readRDS("output/models/csf/svc_fit.rds")
 
-spat_clust_pred <- readRDS("output/models/final_models/spat_pred.rds")
-covar_clust_pred <- readRDS("output/models/final_models/covar_pred.rds")
-svc_clust_pred <- readRDS("output/models/final_models/svc_pred.rds")
+spat_clust_pred <- readRDS("output/models/csf/spat_pred.rds")
+covar_clust_pred <- readRDS("output/models/csf/covar_pred.rds")
+svc_clust_pred <- readRDS("output/models/csf/svc_pred.rds")
 
-svc_clust_coef_pred <- readRDS("output/models/final_models/svc_coef_pred.rds")
+svc_clust_coef_pred <- readRDS("output/models/csf/svc_coef_pred.rds")
 
 # Read in Nigeria boundary data
 nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries.shp",
@@ -45,7 +45,7 @@ nga_gpz_all <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shape
 
 
 nga_gpz_all$lbl <- str_extract_all(nga_gpz_all$GEONAME, "(?<=^|\\s).", 
-                                   simplify = FALSE) |>
+                                   simplify = FALSE) %>%
   sapply(function(chars) paste(chars, collapse = ""))
 
 
@@ -172,6 +172,51 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
              # axis.text = element_blank(),
              # axis.ticks = element_blank(),
              # panel.grid = element_blank())
+  
+  return(p)
+}
+
+plot_spat_eff_gt0 <- function(pred, effect, plot_label) {
+  
+  prob_effect <- paste0("prob_", effect, "_gt0")
+  
+  if (inherits(pred[[prob_effect]], "Spatial")) {
+    pred_stars <- st_as_stars(
+      as(pred[[prob_effect]], "SpatialPixelsDataFrame")
+    )
+  } else {
+    pred_stars <- st_as_stars(
+      st_rasterize(pred[[prob_effect]])
+    )[nga_boundary]
+  }
+  
+  p <- ggplot() +
+    geom_stars(data = pred_stars, aes(fill = mean)) +
+    geom_sf(data = nga_gpz, fill = NA, linewidth = 0.25) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.75, nudge_y = nga_gpz$nudge_y) +
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"),
+                    pattern_density = .01,
+                    pattern_spacing = 0.037,
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
+                    pattern_colour = "grey50",
+                    fill = NA) +
+    scale_fill_gradient2(high = "#762a83", mid = "#f7f7f7", low = "#00441b",
+                         midpoint = 0.5,
+                         limits = c(0, 1),
+                         breaks = c(0, 0.25, 0.5, 0.75, 1),
+                         na.value = "transparent") +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(order = 2)) +
+    labs(fill = paste(fill_label, "P(effect > 0)")) +
+    coord_sf() +
+    theme_bw(base_size = 4.9) +
+    theme(axis.title = element_blank(),
+          axis.text = element_text(size = 4.9),
+          legend.key.size = unit(0.5, "lines"),
+          legend.text = element_text(size = 4.9),
+          legend.title = element_text(size = 5.6))
   
   return(p)
 }
@@ -303,6 +348,45 @@ save_mean_sd_spec_plot(svc_clust_pred, effs = spec_effs,
                        labs = spec_labs,
                        "sup_mat/svc_model_spec_effs.jpg")
 
+
+# Save mean and probability > 0 effect plots for all models
+save_mean_gt0_spec_plot <- function(pred, effs, labs, filename, 
+                                    folder = "output/plots/paper/",
+                                    heightcm = 12.6, widthcm = 14,
+                                    dpi = 1200){
+  
+  plots <- list()
+  for(j in 1:length(effs)) {
+    eff <- effs[j]
+    lab <- labs[j]
+    p1 <- plot_spat_eff_mean(pred, eff, lab)
+    p2 <- plot_spat_eff_gt0(pred, eff, lab)
+    plots[[length(plots) + 1]] <- p1
+    plots[[length(plots) + 1]] <- p2
+  }
+  pw <- wrap_plots(plots, ncol = 2)
+  
+  ggsave(paste0(folder, filename),
+         pw,
+         height = heightcm,
+         width = widthcm,
+         units = "cm",
+         dpi = dpi)
+}
+
+save_mean_gt0_spec_plot(spat_clust_pred, effs = spec_effs,
+                       labs = spec_labs,
+                       "spat_model_gt0_spec_effs.jpg")
+
+save_mean_gt0_spec_plot(covar_clust_pred, effs = spec_effs,
+                       labs = spec_labs,
+                       "sup_mat/covar_gt0_prob_spec_effs.jpg")
+
+save_mean_gt0_spec_plot(svc_clust_pred, effs = spec_effs,
+                       labs = spec_labs,
+                       "sup_mat/svc_model_gt0_spec_effs.jpg")
+
+
 # Save mean and SD prediction plots for all models
 save_mean_sd_pred_plot <- function(pred, effs, labs, filename, 
                                    folder = "output/plots/paper/",
@@ -328,7 +412,7 @@ save_mean_sd_pred_plot <- function(pred, effs, labs, filename,
          dpi = dpi)
 }
 
-pred_effs <- c("pred_oos", "pred_cl", "pred_haz")
+pred_effs <- c("pred_oos_no_clust", "pred_cl_no_clust", "pred_haz_no_clust")
 pred_labs <- c("predicted\nOOS risk", 
                "predicted\nCL risk", 
                "predicted\nHW risk")
@@ -348,6 +432,17 @@ save_mean_sd_pred_plot(svc_clust_pred, effs = pred_effs,
 
 # SVC coefficient plots ---------------------------------------------------
 
+svc_coef_effs <- c(
+  "oos_svc_pop_dens",
+  "oos_svc_schools",
+  "oos_svc_cropland",
+  "cl_svc_pop_dens",
+  "cl_svc_schools",
+  "cl_svc_cropland",
+  "haz_svc_pop_dens",
+  "haz_svc_schools",
+  "haz_svc_cropland"
+)
 
 # Plot SVC mean coefficient estimates
 plot_svc_mean <-  function(covar, pred) {
@@ -388,13 +483,68 @@ plot_svc_mean <-  function(covar, pred) {
           legend.title = element_text(size = 4.5))
 }
 
-svc_mean_plots <- lapply(names(svc_clust_coef_pred),
+svc_mean_plots <- lapply(svc_coef_effs,
                          plot_svc_mean, svc_clust_coef_pred)
 
 svc_mean_pw <- wrap_plots(svc_mean_plots, nrow = 3, axis_titles = "collect")
 
 ggsave("output/plots/paper/svc_coefs_mean.jpg",
        svc_mean_pw,
+       height = 8.4, width = 14, units = "cm",
+       dpi = 1200)
+
+
+# Plot prob of SVC coefficient estimates being > 0
+plot_svc_gt0 <-  function(covar, pred) {
+  outcome_lab <- case_when(substr(covar,1,3) == "oos" ~ "Outcome: OOS",
+                           substr(covar,1,2) == "cl" ~ "Outcome: CL",
+                           substr(covar,1,3) == "haz" ~ "Outcome: HW")
+  
+  var_lab <- case_when(grepl("pop_dens", covar) ~ "Var: Pop. dens.",
+                       grepl("schools", covar) ~ "Var: School per pop.",
+                       grepl("cropland", covar) ~ "Var: Cropland")
+  
+  effect <- paste0("prob_", covar, "_gt0")
+  
+  ggplot() +
+    geom_raster(data = pred[[effect]], aes(fill = mean, geometry = geometry), 
+                stat = "sf_coordinates") +
+    geom_sf(data = nga_gpz, fill = NA, linewidth = 0.21) +
+    geom_sf_text(data = nga_gpz, aes(label = lbl), size = 1.4, nudge_y = nga_gpz$nudge_y) +
+    geom_sf_pattern(data = not_surveyed_sf, aes(pattern = "crosshatch"), 
+                    pattern_density = .01, 
+                    pattern_spacing = 0.037, 
+                    pattern_alpha = 1,
+                    pattern_size = 0.15,
+                    pattern_colour = "grey50",
+                    fill = NA) +
+    scale_fill_gradient2(high = "#762a83", mid = "#f7f7f7", low =  "#1b7837",
+                         midpoint = 0.5,
+                         limits = c(0, 1),
+                         breaks = c(0, 0.25, 0.5, 0.75, 1),
+                         na.value = "transparent") +
+    scale_pattern_identity(guide = "legend", name = "", breaks = c("crosshatch"), labels = "Not\nsurveyed") +
+    guides(fill = guide_colorbar(order = 1),
+           pattern = guide_legend(override.aes = list(pattern_spacing = 0.0296,
+                                                      pattern_size = 0.12),
+                                  order = 2)) +
+    coord_sf() +
+    labs(x = var_lab, y = outcome_lab, fill = "P(coef. > 0)") + 
+    theme_bw(base_size = 3.9) +
+    theme(axis.title = element_text(size = 6.16),
+          axis.text = element_text(size = 3.9),
+          legend.key.size = unit(0.4, "lines"),
+          legend.text = element_text(size = 3.9),
+          legend.title = element_text(size = 4.5))
+}
+
+svc_gt0_plots <- lapply(svc_coef_effs,
+                        plot_svc_gt0, svc_clust_coef_pred)
+
+svc_gt0_pw <- wrap_plots(svc_gt0_plots, nrow = 3, axes = "collect")
+
+ggsave("output/plots/paper/svc_coefs_gt0.jpg",
+       svc_gt0_pw,
        height = 8.4, width = 14, units = "cm",
        dpi = 1200)
 
@@ -441,7 +591,7 @@ plot_svc_range95 <-  function(covar, pred) {
           legend.title = element_text(size = 4.5))
 }
 
-svc_range95_plots <- lapply(names(svc_clust_coef_pred),
+svc_range95_plots <- lapply(svc_coef_effs,
                             plot_svc_range95, svc_clust_coef_pred)
 
 svc_range95_pw <- wrap_plots(svc_range95_plots, nrow = 3, axes = "collect")
@@ -490,7 +640,7 @@ plot_svc_range95_tf <-  function(covar, pred) {
           legend.title = element_text(size = 4.5))
 }
 
-svc_range95_tf_plots <- lapply(names(svc_clust_coef_pred),
+svc_range95_tf_plots <- lapply(svc_coef_effs,
                                plot_svc_range95_tf, svc_clust_coef_pred)
 
 svc_range95_tf_pw <- wrap_plots(svc_range95_tf_plots, nrow = 3, axis_titles = "collect")
@@ -673,5 +823,204 @@ lapply(list("oos_svc", "cl_svc", "haz_svc"),
   kable_styling(latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/svcpars.tex")
 
+# Free up memory
+rm(spat_clust_fit, covar_clust_fit, svc_clust_fit, svc_clust_coef_pred)
+gc()
 
+
+# Correlations and diff maps ----------------------------------------------
+
+model_predictions <- list(
+  "Model 1" = spat_clust_pred,
+  "Model 2" = covar_clust_pred,
+  "Model 3" = svc_clust_pred
+)
+
+model_pairs <- data.frame(
+  model_1 = c("Model 1", "Model 1", "Model 2"),
+  model_2 = c("Model 2", "Model 3", "Model 3"),
+  correlation_label = c(
+    "Models 1 and 2",
+    "Models 1 and 3",
+    "Models 2 and 3"
+  ),
+  difference_label = c(
+    "Model 2 - Model 1",
+    "Model 3 - Model 1",
+    "Model 3 - Model 2"
+  )
+)
+
+effect_labels <- c(
+  oos_spec = "OOS",
+  cl_spec = "CL",
+  haz_spec = "HW"
+)
+
+prediction_to_sf <- function(pred, effect) {
+  
+  effect_sf <- pred[[effect]]
+  
+  if (inherits(effect_sf, "Spatial")) {
+    effect_sf <- st_as_sf(effect_sf)
+  }
+  
+  return(effect_sf)
+}
+
+model_correlations <- bind_rows(
+  lapply(spec_effs, function(effect) {
+    
+    bind_rows(
+      lapply(seq_len(nrow(model_pairs)), function(j) {
+        
+        model_1 <- prediction_to_sf(
+          model_predictions[[model_pairs$model_1[j]]],
+          effect
+        )
+        
+        model_2 <- prediction_to_sf(
+          model_predictions[[model_pairs$model_2[j]]],
+          effect
+        )
+        
+        data.frame(
+          outcome = effect_labels[effect],
+          comparison = model_pairs$correlation_label[j],
+          correlation = cor(
+            model_1$mean,
+            model_2$mean,
+            use = "complete.obs"
+          )
+        )
+      })
+    )
+  })
+)
+
+model_correlations %>%
+  mutate(correlation = round(correlation, 3)) %>%
+  tidyr::pivot_wider(
+    names_from = comparison,
+    values_from = correlation
+  ) %>%
+  kable(
+    format = "latex",
+    align = "lrrr",
+    booktabs = TRUE,
+    label = "modelcorrelations",
+    caption = "Spatial Pearson correlations between posterior mean outcome-specific spatial effects across models.") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down")) %>%
+  save_kable("output/tables/paper/model_spatial_correlations.tex")
+
+model_differences <- bind_rows(
+  lapply(spec_effs, function(effect) {
+    
+    bind_rows(
+      lapply(seq_len(nrow(model_pairs)), function(j) {
+        
+        model_1 <- prediction_to_sf(
+          model_predictions[[model_pairs$model_1[j]]],
+          effect
+        )
+        
+        model_2 <- prediction_to_sf(
+          model_predictions[[model_pairs$model_2[j]]],
+          effect
+        )
+        
+        model_2 |>
+          transmute(
+            difference = mean - model_1$mean,
+            outcome = effect_labels[effect],
+            comparison = model_pairs$difference_label[j]
+          )
+      })
+    )
+  })
+) |>
+  mutate(
+    outcome = factor(
+      outcome,
+      levels = c("OOS", "CL", "HW")
+    ),
+    comparison = factor(
+      comparison,
+      levels = model_pairs$difference_label
+    )
+  )
+
+difference_limit <- max(
+  abs(model_differences$difference),
+  na.rm = TRUE
+)
+
+model_difference_plot <- ggplot() +
+  geom_raster(
+    data = model_differences,
+    aes(
+      fill = difference,
+      geometry = geometry
+    ),
+    stat = "sf_coordinates"
+  ) +
+  geom_sf(
+    data = nga_gpz,
+    fill = NA,
+    linewidth = 0.21
+  ) +
+  geom_sf_pattern(
+    data = not_surveyed_sf,
+    aes(pattern = "crosshatch"),
+    pattern_density = .01,
+    pattern_spacing = 0.037,
+    pattern_alpha = 1,
+    pattern_size = 0.15,
+    pattern_colour = "grey50",
+    fill = NA
+  ) +
+  facet_grid(
+    rows = vars(outcome),
+    cols = vars(comparison)
+  ) +
+  scale_fill_gradient2(
+    high = "#8c510a",
+    mid = "#f5f5f5",
+    low = "#01665e",
+    midpoint = 0,
+    limits = c(-difference_limit, difference_limit),
+    na.value = "transparent"
+  ) +
+  scale_pattern_identity(
+    guide = "legend",
+    name = "",
+    breaks = "crosshatch",
+    labels = "Not\nsurveyed"
+  ) +
+  guides(
+    fill = guide_colorbar(order = 1),
+    pattern = guide_legend(order = 2)
+  ) +
+  labs(
+    fill = "Difference\nin posterior mean"
+  ) +
+  coord_sf() +
+  theme_bw(base_size = 4.9) +
+  theme(
+    axis.title = element_blank(),
+    axis.text = element_text(size = 4.9),
+    strip.text = element_text(size = 5.2),
+    legend.key.size = unit(0.5, "lines"),
+    legend.text = element_text(size = 4.9),
+    legend.title = element_text(size = 5.6)
+  )
+
+ggsave(
+  "output/plots/paper/sup_mat/model_spec_effect_differences.jpg",
+  model_difference_plot,
+  height = 12.6,
+  width = 14,
+  units = "cm",
+  dpi = 1200
+)
 
