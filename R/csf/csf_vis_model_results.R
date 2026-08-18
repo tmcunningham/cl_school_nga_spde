@@ -48,10 +48,7 @@ svc_clust_coef_pred <- readRDS(
 )
 
 # Read in zone boundaries
-nga_gpz_all <- st_read(file.path(DATA_DIR, "mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries2.shp"),
-                       crs = 4326) %>%
-  st_transform(CRS_MODEL)
-
+nga_gpz_all <- readRDS(file.path(DERIVED_DIR, "nigeria_gpz.rds"))
 
 nga_gpz_all$lbl <- str_extract_all(nga_gpz_all$GEONAME, "(?<=^|\\s).", 
                                    simplify = FALSE) %>%

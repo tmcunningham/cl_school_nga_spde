@@ -32,6 +32,10 @@ nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shap
 
 nga_bbox <- st_bbox(nga_boundary)
 
+# Read in Nigeria zones boundaries (for plotting)
+nga_gpz_all <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shapefiles/Shapefiles/mics_boundaries2.shp") %>%
+  st_transform(CRS_MODEL)
+
 # Create new binary variables for economic CL, HH chores CL and total CL (either)
 # Based on UNICEF classification
 # ONLY look at those 14 and younger
@@ -148,3 +152,4 @@ saveRDS(mesh, file.path(DERIVED_DIR, "mesh.rds"))
 saveRDS(nga_boundary, file.path(DERIVED_DIR, "nigeria_boundary.rds"))
 saveRDS(pred_sf, file.path(DERIVED_DIR, "prediction_grid_1km.rds"))
 saveRDS(svc_pred_sf, file.path(DERIVED_DIR, "prediction_grid_5km.rds"))
+saveRDS(nga_gpz_all, file.path(DERIVED_DIR, "nigeria_gpz.rds"))
