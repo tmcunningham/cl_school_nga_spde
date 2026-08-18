@@ -843,7 +843,7 @@ covar_clust_fit$summary.fixed %>%
         label = "covars",
         caption = "Mean, standard deviation (SD), and 95\\% credible interval (95\\% CI) of posterior distributions of coefficients of geospatial covariates in Model 2 (linear).") %>%
   add_header_above(.,c(" " = 1, "Outcome: Out of school" = 3, "Outcome: Child labour" = 3,
-                       "Ooutcome: Hazardous Work" = 3)) %>%
+                       "Outcome: Hazardous Work" = 3)) %>%
   collapse_rows(columns = c(1), valign = "middle")%>%
   kable_styling(latex_options = c("hold_position","scale_down")) %>% 
   save_kable("output/tables/paper/geospat_covars.tex")
