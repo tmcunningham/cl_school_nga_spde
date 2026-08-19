@@ -3,7 +3,6 @@ source("R/csf/config.R")
 library(sf)
 library(dplyr)
 
-
 # Compare model data ------------------------------------------------------
 
 spec_effs <- c("oos_spec", "cl_spec", "haz_spec")
@@ -158,49 +157,36 @@ compact_prediction <- function(input_file, output_file, quantities) {
   
   pred <- readRDS(input_file)
   
-  quantities <- intersect(quantities, names(pred))
-  
-  reference_surface <- pred[[quantities[1]]]
-  
-  if (inherits(reference_surface, "Spatial")) {
-    reference_surface <- st_as_sf(reference_surface)
-  }
-  
-  xy <- st_coordinates(reference_surface)
-  
-  grid <- data.frame(
-    x = xy[, 1],
-    y = xy[, 2]
+  # Quantities are stored inside pred$surfaces
+  quantities <- intersect(
+    quantities,
+    names(pred$surfaces)
   )
   
-  surfaces <- setNames(
-    lapply(quantities, function(quantity) {
+  # Copy the original prediction structure and class
+  compact <- pred
+  
+  # Retain only the required surfaces and summary columns
+  compact$surfaces <- lapply(
+    pred$surfaces[quantities],
+    function(surface) {
       
-      surface <- pred[[quantity]]
+      columns <- intersect(
+        summary_columns,
+        names(surface)
+      )
       
-      if (inherits(surface, "Spatial")) {
-        surface <- st_as_sf(surface)
-      }
-      
-      if (inherits(surface, "sf")) {
-        surface <- st_drop_geometry(surface)
-      }
-      
-      surface[
-        intersect(summary_columns, names(surface))
-      ]
-    }),
-    quantities
+      surface[, columns, drop = FALSE]
+    }
   )
   
-  compact <- list(
-    grid = grid,
-    surfaces = surfaces
+  saveRDS(
+    compact,
+    output_file,
+    compress = "gzip"
   )
   
-  saveRDS(compact, output_file, compress = "gzip")
-  
-  rm(pred, compact, surfaces, reference_surface)
+  rm(pred, compact)
   gc()
 }
 
