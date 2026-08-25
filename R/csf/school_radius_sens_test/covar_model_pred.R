@@ -45,7 +45,11 @@ covar_clust_pred <- predict(covar_clust_fit, pred_sf,
                               
                               prob_excess_oos_gt0 = as.numeric(oos_spec + oos_pop_dens + oos_schools + oos_cropland > 0),
                               prob_excess_cl_gt0 = as.numeric(cl_spec + cl_pop_dens + cl_schools + cl_cropland > 0),
-                              prob_excess_haz_gt0 = as.numeric(haz_spec + haz_pop_dens + haz_schools + haz_cropland > 0)
+                              prob_excess_haz_gt0 = as.numeric(haz_spec + haz_pop_dens + haz_schools + haz_cropland > 0),
+                              
+                              school_contribution_oos = oos_schools,
+                              school_contribution_cl  = cl_schools,
+                              school_contribution_haz = haz_schools
                             ),
                             n.samples = N_PRED_SAMPLES,
                             num.threads = INLA_THREADS)
