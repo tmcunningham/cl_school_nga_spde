@@ -33,7 +33,15 @@ svc_clust_pred <- predict(svc_clust_fit, pred_sf,
                             pred_lwq = plogis(lwq_clust + lwq_spat),
                             pred_oos = plogis(oos_clust + lwq_spat + oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland),
                             pred_cl = plogis(cl_clust + lwq_spat + cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland),
-                            pred_haz = plogis(haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland)
+                            pred_haz = plogis(haz_clust + lwq_spat + haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland),
+                            
+                            excess_oos = oos_spec + oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland,
+                            excess_cl = cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland,
+                            excess_haz = haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland,
+                            
+                            prob_excess_oos_gt0 = as.numeric(oos_spec +oos_svc_pop_dens + oos_svc_schools + oos_svc_cropland > 0),
+                            prob_excess_cl_gt0 = as.numeric(cl_spec + cl_svc_pop_dens + cl_svc_schools + cl_svc_cropland > 0),
+                            prob_excess_haz_gt0 = as.numeric(haz_spec + haz_svc_pop_dens + haz_svc_schools + haz_svc_cropland > 0)
                           ),
                           n.samples = N_PRED_SAMPLES,
                           num.threads = INLA_THREADS)

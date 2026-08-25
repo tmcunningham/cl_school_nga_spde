@@ -8,7 +8,7 @@ library(terra) # For dealing with raster
 library(stars)
 
 # Define CRS based on https://epsg.io/32632 but with units set to be km
-epsg32632km <- "+proj=utm +zone=33 +datum=WGS84 +units=km +no_defs +type=crs"
+epsg32632km <- "+proj=utm +zone=32 +datum=WGS84 +units=km +no_defs +type=crs"
 
 # Read in HH data
 hh_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
@@ -139,18 +139,19 @@ mesh <- inla.mesh.2d(loc = coords,
                      max.n = c(48000, 16000),
                      crs = epsg32632km)
 # Plot mesh
-# ggplot() +
-#   geom_fm(data = mesh)+
-#   theme_minimal() +
-#   theme(axis.title = element_blank(),
-#         legend.key.height = unit(0.7, "lines"),
-#         legend.key.width = unit(.75, "cm"),
-#         legend.text = element_text(size = 6),
-#         legend.title = element_text(size = 8),
-#         legend.position = "bottom",
-#         panel.grid = element_blank(), 
-#         axis.text = element_blank())
+ggplot() +
+  geom_fm(data = mesh)+
+  theme_minimal() +
+  theme(axis.title = element_blank(),
+        legend.key.height = unit(0.7, "lines"),
+        legend.key.width = unit(.75, "cm"),
+        legend.text = element_text(size = 6),
+        legend.title = element_text(size = 8),
+        legend.position = "bottom",
+        panel.grid = element_blank(),
+        axis.text = element_blank())
 
+ggsave("output/plots/paper/sup_mat/mesh.jpg", dpi = 1200)
 
 # Coarser mesh for quicker computation
 # mesh <- inla.mesh.2d(loc = coords,

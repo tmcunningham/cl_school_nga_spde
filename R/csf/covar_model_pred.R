@@ -33,7 +33,15 @@ covar_clust_pred <- predict(covar_clust_fit, pred_sf,
                               pred_lwq = plogis(lwq_clust + lwq_spat),
                               pred_oos = plogis(oos_clust + lwq_spat + oos_spec + oos_pop_dens + oos_schools + oos_cropland),
                               pred_cl = plogis(cl_clust + lwq_spat + cl_spec + cl_pop_dens + cl_schools + cl_cropland),
-                              pred_haz = plogis(haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland)
+                              pred_haz = plogis(haz_clust + lwq_spat + haz_spec + haz_pop_dens + haz_schools + haz_cropland),
+                              
+                              excess_oos = oos_spec + oos_pop_dens + oos_schools + oos_cropland,  
+                              excess_cl = cl_spec + cl_pop_dens + cl_schools + cl_cropland,
+                              excess_haz = haz_spec + haz_pop_dens + haz_schools + haz_cropland,
+                              
+                              prob_excess_oos_gt0 = as.numeric(oos_spec + oos_pop_dens + oos_schools + oos_cropland > 0),
+                              prob_excess_cl_gt0 = as.numeric(cl_spec + cl_pop_dens + cl_schools + cl_cropland > 0),
+                              prob_excess_haz_gt0 = as.numeric(haz_spec + haz_pop_dens + haz_schools + haz_cropland > 0)
                             ),
                             n.samples = N_PRED_SAMPLES,
                             num.threads = INLA_THREADS)
