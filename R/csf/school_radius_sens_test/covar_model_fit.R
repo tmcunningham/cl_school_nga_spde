@@ -8,8 +8,8 @@ school_radius <- as.integer(Sys.getenv("SCHOOL_RADIUS"))
 model_data_filename <- paste0("model_data_school_radius_", school_radius, "km.rds")
 
 # Read in covars and mesh
-covar_sf <- readRDS(file.path(DERIVED_DIR, "school_sens_test", model_data_filename))
-mesh <- readRDS(file.path(DERIVED_DIR, "school_sens_test", "mesh.rds"))
+covar_sf <- readRDS(file.path(DERIVED_DIR, "school_radius_sens_test", model_data_filename))
+mesh <- readRDS(file.path(DERIVED_DIR, "school_radius_sens_test", "mesh.rds"))
 
 # Run model setup which builds SPDE model and specifies components
 source("R/csf/model_setup.R")
