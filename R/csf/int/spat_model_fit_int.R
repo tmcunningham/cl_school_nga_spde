@@ -9,7 +9,7 @@ covar_sf <- readRDS(file.path(DERIVED_DIR, "model_data.rds"))
 mesh <- readRDS(file.path(DERIVED_DIR, "mesh.rds"))
 
 # Run model setup which builds SPDE model and specifies components
-source("R/csf/int/model_setup.R")
+source("R/csf/int/model_setup_int.R")
 
 # Set formulae
 spat_fmla.lwq <- lowest_wq ~ lwq_intercept + lwq_clust + lwq_spat
