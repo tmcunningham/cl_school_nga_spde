@@ -58,4 +58,4 @@ spat_clust_fit <- bru(cmp, spat_lik_lwq, spat_lik_oos, spat_lik_cl, spat_lik_haz
 )
 
 # Save fit
-saveRDS(spat_clust_fit, file = file.path(FIT_DIR, "spat_fit.rds"))
+saveRDS(spat_clust_fit, file = file.path(FIT_DIR, "spat_fit_int.rds"))

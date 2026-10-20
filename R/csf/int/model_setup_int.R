@@ -15,10 +15,10 @@ cmp <- ~ -1 +
   oos_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
   cl_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
   haz_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
-  lwq_spat(geometry, model = spde_model) +
-  oos_spec(geometry, model = spde_model) +
-  cl_spec(geometry, model = spde_model) + 
-  haz_spec(geometry, model = spde_model) +
+  lwq_spat(geometry, model = spde_model, constr = TRUE) +
+  oos_spec(geometry, model = spde_model, constr = TRUE) +
+  cl_spec(geometry, model = spde_model, constr = TRUE) + 
+  haz_spec(geometry, model = spde_model, constr = TRUE) +
   oos_pop_dens(pop_dens, model = "linear") +
   cl_pop_dens(pop_dens, model = "linear") +
   haz_pop_dens(pop_dens, model = "linear") +
