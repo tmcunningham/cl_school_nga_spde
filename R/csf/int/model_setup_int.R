@@ -4,7 +4,8 @@
 spde_model <- inla.spde2.pcmatern(mesh = mesh, 
                                   alpha = 2, 
                                   prior.range = c(1000, 0.5),
-                                  prior.sigma = c(10, 0.01))
+                                  prior.sigma = c(10, 0.01),
+                                  constr = TRUE)
 
 # Cluster precision prior
 pc_prec <- list(prior = "pcprec", param = c(1, 0.1))
@@ -15,10 +16,10 @@ cmp <- ~ -1 +
   oos_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
   cl_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
   haz_clust(clust, model = "iid", constr = TRUE, hyper = list(prec = pc_prec)) +
-  lwq_spat(geometry, model = spde_model, constr = TRUE) +
-  oos_spec(geometry, model = spde_model, constr = TRUE) +
-  cl_spec(geometry, model = spde_model, constr = TRUE) + 
-  haz_spec(geometry, model = spde_model, constr = TRUE) +
+  lwq_spat(geometry, model = spde_model) +
+  oos_spec(geometry, model = spde_model) +
+  cl_spec(geometry, model = spde_model) + 
+  haz_spec(geometry, model = spde_model) +
   oos_pop_dens(pop_dens, model = "linear") +
   cl_pop_dens(pop_dens, model = "linear") +
   haz_pop_dens(pop_dens, model = "linear") +
