@@ -1,5 +1,11 @@
-
-
+library(haven) # For reading SPSS
+library(dplyr) # For wrangling
+library(INLA) # For modelling
+library(inlabru)
+library(sf) # for spatial manipulation
+library(ggplot2) # For plotting
+library(terra) # For dealing with raster
+library(stars)
 
 prior_ranges <- c(300, 1500)
 
@@ -16,7 +22,7 @@ hl_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datas
 fs_mics6 <- read_sav("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/fs.sav")
 
 # Read in centroid co-ords and convert to sf
-mics6_sf <- read_sav("data/mics/Nigeria MICS6 2021 spatial data/Anonymised_cluster_geocodes.sav") %>% 
+mics6_sf <- read_sav("data/mics/Nigeria MICS6 2021 spatial data/Anonymised_cluster_geocodes.sav") %>%
   st_as_sf(coords = c("Longitude", "Latitude"),
            crs = "WGS84")
 
@@ -30,15 +36,20 @@ nga_boundary <- st_read("data/mics/Nigeria MICS6 2021 spatial data/Boundary shap
 
 nga_bbox <- st_bbox(nga_boundary)
 
+# Read in covars and mesh
+agg_sf <- readRDS(file.path("output/data/csf", "model_data.rds"))
+mesh <- readRDS(file.path("output/data/csf", "mesh.rds"))
+pred_sf <- readRDS(file.path("output/data/csf", "prediction_grid_1km.rds"))
+
 # Create new binary variables for economic CL, HH chores CL and total CL (either)
 # Based on UNICEF classification
 # ONLY look at those 14 and younger
-mics6_cl <- fs_mics6 %>% 
-  filter(CB3 <= 14) %>% 
+mics6_cl <- fs_mics6 %>%
+  filter(CB3 <= 14) %>%
   mutate(hh_chores_hours = rowSums(select(.,CL8, CL10, CL13), na.rm = T), # Tot HH chores hours
          # Set hours as 0 for children who do no work
          ec_work_hours = as.numeric(ifelse(CL1A == 2 & CL1B == 2 & CL1C == 2 &
-                                             CL1X == 2, 
+                                             CL1X == 2,
                                            0, CL3)),
          # Children who work above UNICEF threshold
          ec_cl = (CB3 <= 11 & ec_work_hours >= 1) |
@@ -52,35 +63,35 @@ mics6_cl <- fs_mics6 %>%
                             CB7 == 1 ~ "Attended this year"),
          current_school = school == "Attended this year",
          out_of_school = !current_school,
-         haz_work = case_when(CL4 == 1 | CL5 == 1 | CL6A == 1 | CL6B == 1 | CL6C == 1 | 
+         haz_work = case_when(CL4 == 1 | CL5 == 1 | CL6A == 1 | CL6B == 1 | CL6C == 1 |
                                 CL6D == 1 | CL6E == 1 | CL6X == 1 ~ TRUE,
-                              CL4 == 9 | CL5 == 9 | CL6A == 9 | CL6B == 9 | CL6C == 9 | 
+                              CL4 == 9 | CL5 == 9 | CL6A == 9 | CL6B == 9 | CL6C == 9 |
                                 CL6D == 9 | CL6E == 9 | CL6X == 9 ~ NA,
-                              TRUE ~ FALSE)) 
+                              TRUE ~ FALSE))
 
 # Join other modules to CL data
 mics6_children <- mics6_cl %>%
-  left_join(hh_mics6, by = c("HH1", "HH2"), suffix = c("",".duplicate")) %>% 
-  select(-ends_with(".duplicate")) %>% 
-  left_join(hl_mics6, by = c("HH1", "HH2", "LN" = "HL1"), suffix = c("",".duplicate")) %>% 
+  left_join(hh_mics6, by = c("HH1", "HH2"), suffix = c("",".duplicate")) %>%
+  select(-ends_with(".duplicate")) %>%
+  left_join(hl_mics6, by = c("HH1", "HH2", "LN" = "HL1"), suffix = c("",".duplicate")) %>%
   select(-ends_with(".duplicate"))
 
 
 # Join child data to sf and drop NAs in outcomes
 mics6_children_sf <- mics6_sf %>%
-  right_join(filter(mics6_children, windex5 != 0, !is.na(total_cl), !is.na(out_of_school), !is.na(haz_work)), 
+  right_join(filter(mics6_children, windex5 != 0, !is.na(total_cl), !is.na(out_of_school), !is.na(haz_work)),
              by = "HH1", multiple = "all")
 
 # Sf object with aggregated cluster level CL and school attendance
 # Transform CRS to be flat - need to get distance measure in e.g. km
-agg_sf <- mics6_children_sf %>% 
+agg_sf <- mics6_children_sf %>%
   group_by(clust = as.integer(HH1),
-           urb = as_factor(HH6)) %>% 
+           urb = as_factor(HH6)) %>%
   summarise(total = n(),
             cl = sum(total_cl),
             haz_work = sum(haz_work),
             out_of_school = sum(out_of_school),
-            lowest_wq = sum(as_factor(windex5) == "Poorest")) %>% 
+            lowest_wq = sum(as_factor(windex5) == "Poorest")) %>%
   st_transform(crs = epsg32632km)
 
 # Model setup -------------------------------------------------------------------
@@ -200,24 +211,10 @@ for (r in prior_ranges) {
   pred_file <- paste0("output/models/range_prior/spat_pred_range_prior", r, ".rds")
   saveRDS(spat_clust_pred, file = pred_file)
   
-  spat_clust_pred <- predict(spat_clust_fit300, pred_sf,
-                             ~list(
-                               lwq_spat = lwq_spat,
-                               oos_spec = oos_spec,
-                               cl_spec = cl_spec,
-                               haz_spec = haz_spec
-                             ))
-  # Save prediction
-  pred_file <- paste0("output/models/range_prior/spat_pred_range_prior", 300, ".rds")
-  saveRDS(spat_clust_pred, file = pred_file)
 }
 
 spat_clust_pred300 <- readRDS("output/models/range_prior/spat_pred_range_prior300.rds")
 spat_clust_pred1500 <- readRDS("output/models/range_prior/spat_pred_range_prior1500.rds")
-
-
-spat_clust_fit1500 <- readRDS("output/models/range_prior/spat_fit_range_prior1500.rds")
-
 
 # Plot mean surfaces ------------------------------------------------------
 
@@ -239,7 +236,7 @@ plot_spat_eff_mean <- function(pred, effect, fill_label) {
                     pattern_spacing = 0.037, 
                     pattern_alpha = 1,
                     pattern_size = 0.15,
-                    pattern_colour = "grey50",
+                    pattern_colour = "grey20",
                     fill = NA) +
     scale_fill_gradient2(high = "#d7191c", mid = "#ffffbf", low =  "#2c7bb6",
                          na.value = "transparent") +
@@ -293,7 +290,7 @@ ggsave("output/plots/paper/sup_mat/spat_model_spec_effs_rangeprior.jpg",
        height = 13, 
        width = 14,
        units = "cm",
-       dpi = 1200)
+       dpi = 600)
 
 
 # Plot posterior hyperpar densities ---------------------------------------
