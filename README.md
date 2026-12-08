@@ -3,11 +3,13 @@ This repository contains code for a project aiming to jointly model the spatial 
 
 ## Contents
 
-This repository contains the following code files:
+This repository contains the following material to reproduce analysis from the paper:
 - `get_school_location.R` which obtains school location data from https://maps.giga.global API
 - `spatial_covariates.R` which preprocesses all covariates for use in modelling
-- `models.R` which runs three models: one with only spatial effects, one with fixed-effect covariates, and one with spatially varying coefficients
-- `vis_model_results.R` which produces plots and tables describing model results
+- `csf/` which contains files to run the three models used in the paper: one with only spatial effects, one with fixed-effect covariates, and one with spatially varying coefficients
+- `vis_model_results_plots_only.R` which produces the plots used in the main text of the paper (should be run after model results have been produced)
+- `vis_model_results_tabs_only.R` which produces the tables used in the main text of the paper (should be run after model results have been produced)
+- `sup_mat/` which produces the output from the supplementary material to the paper
 
 In addition, the following data (downloaded from open access sources) are contained in the `/data` folder:
 - `/glad_lulc2019` contains land cover data for Nigeria in 2019 from GLAD: https://storage.googleapis.com/earthenginepartners-hansen/GLCLU_2019/download.html
@@ -33,8 +35,10 @@ To run the code, open the `cl_school_nga_spde.Rproj` project and run the scripts
 
 1. Run `get_school_location.R` script to generate a raster file of school locations.
 2. Run `spatial_covariates.R` to generate a combined covariates raster file.
-3. Run `models.R` to produce models described in the paper. **Please be aware this script may take some time to run.**
-4. Run `vis_model_results.R` to produce visualisations and tables used the paper.
+3. In the `csf/` directory, run `prepare.R` once to create data and mesh necessary for running models.
+4. In the `csf/` directory, run files ending `_fit.R` to fit models and files ending `_pred.R` to generate estimates.
+5. In the `csf/` directory, run `svc_model_coef.R` to generate coefficient estimates for the SVC model.
+5. Run `vis_model_results_plots_only.R` and `vis_model_results_tabs_only.R` to produce visualisations and tables used the paper.
 
 ## Outputs
 
