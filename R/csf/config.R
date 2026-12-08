@@ -7,11 +7,12 @@ PROJECT_ROOT <- normalizePath(Sys.getenv("PROJECT_ROOT", unset = getwd()), mustW
 
 DATA_DIR <- file.path(PROJECT_ROOT, "data")
 
-WORK_DIR <- Sys.getenv("MODEL_WORKDIR", unset = file.path(path.expand("~/scratch"), "cl_school_nga_spde"))
+WORK_DIR <- Sys.getenv("MODEL_WORKDIR", unset = getwd())
+#WORK_DIR <- Sys.getenv("MODEL_WORKDIR", unset = file.path(path.expand("~/scratch"), "cl_school_nga_spde"))
 
-DERIVED_DIR <- file.path(WORK_DIR, "derived")
-FIT_DIR <- file.path(WORK_DIR, "fits")
-PRED_DIR <- file.path(WORK_DIR, "preds")
+DERIVED_DIR <- file.path(WORK_DIR, "output", "data", "csf")
+FIT_DIR <- file.path(WORK_DIR, "output", "models", "csf")
+PRED_DIR <- file.path(WORK_DIR, "output", "models", "csf")
 
 dir.create(DERIVED_DIR, recursive = TRUE, showWarnings = FALSE)
 dir.create(FIT_DIR, recursive = TRUE, showWarnings = FALSE)

@@ -7,8 +7,6 @@ library(sf) # for spatial manipulation
 library(terra) # For dealing with raster
 library(inlabru)
 
-DERIVED_DIR <- "output/data/csf"
-
 # Read in HH data
 hh_mics6 <- read_spss("data/mics/Nigeria MICS6 Datasets/Nigeria MICS6 SPSS Datasets/hh.sav")
 
