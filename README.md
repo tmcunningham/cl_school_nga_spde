@@ -1,5 +1,5 @@
 # cl_school_nga_spde
-This repository contains code for a project aiming to jointly model the spatial risk of child labour and out-of-school children in Nigeria, using data from UNICEF MICS.
+This repository contains code for a project aiming to jointly model the spatial risk of child labour and out-of-school children in Nigeria, using data from UNICEF MICS. Results published in paper *Child labour and out-of-school children in Nigeria: Shared and outcome-specific spatial patterns relative to low household wealth*.
 
 ## Contents
 
